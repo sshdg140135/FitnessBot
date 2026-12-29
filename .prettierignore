@@ -1,0 +1,7 @@
+node_modules/
+frontend/dist/
+cloud-functions/
+.tools/
+.edgeone/
+backend/.venv/
+**/package-lock.json

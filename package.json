@@ -1,0 +1,25 @@
+{
+  "name": "fitnessbot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "node scripts/backend.mjs dev",
+    "test:frontend": "npm --prefix frontend run test",
+    "test:backend": "node scripts/backend.mjs test",
+    "test": "npm run test:backend && npm run test:frontend",
+    "lint:frontend": "npm --prefix frontend run typecheck && npm --prefix frontend run lint",
+    "lint:backend": "node scripts/backend.mjs lint",
+    "lint": "npm run lint:backend && npm run lint:frontend",
+    "format": "node scripts/backend.mjs format && npm --prefix frontend run format && node frontend/node_modules/prettier/bin/prettier.cjs --write scripts package.json edgeone.json .prettierrc.json",
+    "format:check": "node scripts/backend.mjs format:check && npm --prefix frontend run format:check && node frontend/node_modules/prettier/bin/prettier.cjs --check scripts package.json edgeone.json .prettierrc.json",
+    "prepare:edgeone": "node scripts/prepare-edgeone.mjs",
+    "build": "npm run prepare:edgeone && npm --prefix frontend run build && node scripts/check-artifacts.mjs",
+    "verify:workflow": "node --test scripts/workflow.test.mjs",
+    "verify": "npm run verify:workflow && npm run format:check && npm run lint && npm run test && npm run build"
+  },
+  "engines": {
+    "node": "^22.12.0 || >=24"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "installCommand": "npm --prefix frontend ci --registry=https://registry.npmjs.org && node scripts/prepare-edgeone.mjs",
+  "buildCommand": "npm --prefix frontend run build",
+  "outputDirectory": "frontend/dist",
+  "nodeVersion": "22.21.1",
+  "rewrites": [{ "source": "/system", "destination": "/index.html" }]
+}
