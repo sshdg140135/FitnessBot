@@ -6,7 +6,7 @@ F-0002 已修复并发布 Preview dpzvcnwytb1v；真实浏览器、health/runtim
 
 ## 模块与运行方式
 
-前端 `src/app/` 负责路由和应用壳，`features/system/` 负责 health 查询/展示，`shared/api/` 负责同源 HTTP、错误、请求 ID、取消和运行时解码。当前只有首页、系统状态、404；不提前建立训练/饮食/Agent 页面。
+前端 `src/app/` 负责路由和应用壳，`features/system/` 负责 health 查询/展示，`shared/api/` 负责同源 HTTP、错误、请求 ID、取消和运行时解码。F-0004 在 features/training 增加个人登录、日历、动作库和训练详情。
 
 后端依赖方向为 `api/health → services/health`；未来业务 Service 依赖 `domain + repositories Protocol`，Makers HTTP 实现位于 `infrastructure/makers_pg`。`main.py` 直接创建唯一 FastAPI 实例，bootstrap 组装 Router、配置、日志与错误响应。辅助模块不得创建可被平台识别的入口。
 
@@ -37,7 +37,7 @@ Makers 按文件加载入口而不加入口目录，main.py 先把该目录加�
 
 没有连接/凭据头时，在发请求前抛 DatabaseNotConfigured；HTTP 拒绝、超时、非 schema 的 200 都不视为成功，错误不泄露服务商正文。它不从 FITNESS_PG_SECRET_KEY 猜认证协议，未接入 health 或任何公开数据库端点。
 
-HTTP schema 成功只表示该请求通过，不证明迁移、行隔离或事务。通用 Repository 单元测试仍用 MockTransport；F-0002 的专用探针另有真实 Data API 证据。[ADR-0002](architecture/adr/0002-data-api-repositories.md)业务身份/SQL RPC 仍是提案。
+HTTP schema 成功只表示该请求通过，不证明迁移、行隔离或事务。通用 Repository 单元测试仍用 MockTransport；F-0002 的专用探针另有真实 Data API 证据。[ADR-0002](architecture/adr/0002-data-api-repositories.md)已于 F-0004 接受。具体运行方式见[根 README](../README.md)，业务隔离表与 RPC 见[数据库说明](../db/README.md)。
 
 F-0002 专用 DeploymentProbeRepository/Service 与 HTTP 适配仅允许固定测试表/UUID，已按官方 SDK 协议完成真实插入、查询和同 UUID 不重写；不扩展为业务 CRUD。运行方式与未知写入结果处理只在运维报告维护。
 

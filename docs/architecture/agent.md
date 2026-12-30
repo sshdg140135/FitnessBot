@@ -35,8 +35,8 @@ ContextBuilder 组装系统提示、有限历史、历史摘要、已确认长�
 | `prepare_workout` | 目标日期、历史/模板 ID或待补充动作 | TrainingService；返回 action_id、revision、待确认方案 |
 | `revise_preparation` | action_id、expected_revision、具体调整 | TrainingService；返回新 revision 与确认卡片 |
 | `get_current_workout` | 可选 workout_id | TrainingService；返回可定位动作、组 ID与当前 version |
-| `complete_sets` | workout_id、set_ids、可选实际重量/次数、expected_version | TrainingService；原子完成，返回已保存的实际值与新 version |
-| `update_planned_set` | set_id、具体预设修改、expected_version | TrainingService；返回最新预设；已完成组如何处理待产品决策 |
+| `complete_sets` | workout_id、set_ids、可选重量/次数修改、expected_version | TrainingService；原子完成，返回各组当前数值、完成状态与新 version |
+| `update_set` | set_id、重量和/或次数、expected_version | TrainingService；返回最新数值、原完成状态和新 version |
 | `query_body_measurements` | 日期范围 | ProfileService；体重、可空体脂率和来源日期 |
 | `get_dashboard_facts` | 日期范围、动作/部位筛选 | AnalysisService；确定性指标、口径版本与数据缺失情况 |
 | `propose_memory` | 类别、用户明确表达的事实、来源消息 | MemoryService；返回待确认候选，不直接成为长期事实 |
@@ -53,7 +53,7 @@ ContextBuilder 组装系统提示、有限历史、历史摘要、已确认长�
 
 **训练中完成记录：** 用户明确要求完成某组或某动作，本身就是已确认产品流程中的操作意图；不为每个完成按钮额外增加确认弹窗。服务端检查目标、所有权、version 和当前训练状态。仅当“这组/练完了”无法唯一定位时澄清。定位规则未确认前不擅自采用“第一未完成组”。
 
-默认完成值在数据库原子命令内取当前预设；明确实际值覆盖默认来源。撤销、纠正已完成实际值和已完成组修改预设的联动规则仍待确认，第一版工具开放必须受该决策约束。
+每组只维护一套数值。仅改数时保持完成状态；完成时沿用服务端当前值或原子应用用户明确的修改。整动作完成保留已有完成记录，撤销完成保留数值。见[训练记录规则](../product/training-workflow.md)。
 
 ## 5. 对话、记忆与事实
 
@@ -62,7 +62,7 @@ ContextBuilder 组装系统提示、有限历史、历史摘要、已确认长�
 | 会话消息与工具调用 | PostgreSQL `conversations`、`conversation_messages`、`agent_turns` | 每轮服务器加载有限历史；保留 tool_call_id 与对应结果关系 |
 | 对话摘要 | conversations 的有版本摘要及覆盖序号 | 缩短上下文；不能作为训练事实或用户确认凭证 |
 | 跨会话长期记忆 | `long_term_memories` | 按 owner、类别、有效状态检索；目标/限制/偏好需要明确来源与确认 |
-| 训练、身体事实 | 专门业务表 | 查询实时事实；实际值用于分析，优先于模型或聊天摘要 |
+| 训练、身体事实 | 专门业务表 | 查询实时事实；仅已完成组用于训练表现分析，优先于模型或聊天摘要 |
 | 长分析正文/归档对象 | Blob，索引与来源版本在 PostgreSQL | 不承担会话状态或训练账本 |
 
 推荐自行加载历史后传入 `ainvoke`，一轮结束后保存本轮新增消息；单轮内部图状态只活在该请求中，不使用生产 `InMemorySaver` 持久化。数据库保存完整的有效对话轮次和业务工具收据，但不承诺在云函数终止后从模型图节点精确续跑。
@@ -104,7 +104,7 @@ ContextBuilder 组装系统提示、有限历史、历史摘要、已确认长�
 
 ## 8. 提示与结果处理要求
 
-系统提示明确：先查事实、不得编造记录；正式安排先展示并确认；用户 ID来自可信上下文；实际与预设区分；缺失数据主动说明；目标可质疑，但不擅自生成固定阈值和训练处方。食物、补剂和睡眠的专门记录模块没有获批，不因提示词而扩展 MVP。
+系统提示明确：先查事实、不得编造记录；正式安排先展示并确认；用户 ID来自可信上下文；按完成状态区分安排与实绩；缺失数据主动说明；目标可质疑，但不擅自生成固定阈值和训练处方。食物、补剂和睡眠的专门记录模块没有获批，不因提示词而扩展 MVP。
 
 分析输入包含数据范围、实际组记录、身体数据日期、口径版本和数据缺失。输出建议拆成可观察变化、可能解释和下一步建议；这是沿用产品文档中的待确认原则，不提前标记已确认。
 

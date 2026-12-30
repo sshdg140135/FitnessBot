@@ -1,6 +1,6 @@
 # 数据与持久化架构
 
-状态：**F-0002 已复用原新加坡库/绑定，专用测试表的真实 Python HTTP Data API 插入、查询及重复不重写通过。** 通用 Repository 的单元测试仍用 MockTransport；下文业务模型/Repository/事务未实现，不以临时表验证接受业务身份/SQL RPC。新加坡/免费套餐不变。当前边界见 [开发指南](../development.md)、[部署证据](../operations/deployment.md)，关联 [ADR-0002](adr/0002-data-api-repositories.md)、[ADR-0004](adr/0004-blob-adapter.md)。
+状态：**F-0002 已复用原新加坡库/绑定，专用测试表的真实 Python HTTP Data API 插入、查询及重复不重写通过。** 通用 Repository 的单元测试仍用 MockTransport；F-0004 已按获准的 ADR-0002 实现 PgTraining 与 [f4_ 隔离对象](../../db/README.md)，原库实测单调用提交、回滚、幂等和权限。下文其他候选模型仍为设计。新加坡/免费套餐不变。当前边界见 [开发指南](../development.md)、[部署证据](../operations/deployment.md)，关联 [ADR-0002](adr/0002-data-api-repositories.md)、[ADR-0004](adr/0004-blob-adapter.md)。
 
 ## 1. 存储分工
 
@@ -63,13 +63,13 @@ Repository Protocol放在应用侧，Makers类实现该接口。Domain、Service
 | 原子命令 | 事务内必须完成的事项 |
 | --- | --- |
 | 确认准备方案 | 验证 owner/action/revision/有效期，创建训练及动作/组快照，消费 action，写收据 |
-| 完成一组/一个动作 | 锁定训练聚合并核对 version，读取当前预设，保存实际值与状态，递增 version，写收据 |
-| 修改预设 | 校验允许状态与 expected_version，更新预设，递增 version，写收据 |
+| 完成一组/一个动作 | 锁定训练聚合并核对 version，仅对未完成组沿用当前值或应用明确修改并标记完成，递增 version，写收据 |
+| 修改组数值或撤销完成 | 校验允许状态与 expected_version，改数保留状态，撤销保留数值，递增 version，写收据 |
 | 取得/结束 Agent turn | 短期租约和 generation 的原子检查；最终消息与 turn状态一起提交 |
 
 函数先检查 owner、版本、幂等标识与 payload_hash；相同标识相同载荷返回已有结果，不同载荷返回冲突。涉及同一个训练的写入锁父训练行，避免页面与 Agent 在不同组上写入时打破聚合版本规则。锁只持续于 SQL函数内部，不覆盖模型推理。
 
-建议以默认 invoker安全模式使用服务端调用，明确 schema限定和固定 search_path。撤销数据库默认 `PUBLIC` 的函数 EXECUTE，并不给 anon/authenticated 授予业务函数执行权限；不能只撤销表权限却留下可写的公开 RPC。实际角色名、服务私钥可执行权限和函数暴露行为须 V-03验证。
+建议以默认 invoker安全模式使用服务端调用，明确 schema限定和固定 search_path。撤销数据库默认 `PUBLIC` 的函数 EXECUTE，并不给 anon/authenticated 授予业务函数执行权限；不能只撤销表权限却留下可写的公开 RPC。F-0004 已核对函数角色与权限，证据见其 verification。
 
 数据库函数只承载原子持久化与必要并发检查，业务服务仍负责外层语义和编排。无 DDL、任意 SQL执行、通用管理员 RPC给 Agent。
 
@@ -81,11 +81,11 @@ Repository Protocol放在应用侧，Makers类实现该接口。Domain、Service
 | --- | --- | --- |
 | `user_profiles` | owner_id、height、age、gender、timezone、updated_at | 单用户档案；必填/单位/年龄更新待细则 |
 | `body_measurements` | id、owner_id、measurement_date、weight、body_fat_pct可空、version | 日期记录；同日是否唯一待决策，暂不设 UNIQUE(owner,date) |
-| `exercise_definitions` | id、name、aliases、body_part_codes、measurement_kind | 稳定动作标识；部位映射、类型边界待决策 |
-| `training_templates` | id、owner_id、name、version、内容快照 JSONB | 复用需要；建立和维护范围待决策，可暂只实现读路径 |
-| `workouts` | id、owner_id、training_date、状态、主题/部位、version、created_at | 正式训练；状态词、开始/结束规则待决策；不限制同日次数 |
-| `workout_exercises` | id、workout_id、exercise_id、名称/部位快照、position | 保留当次动作顺序与历史名称；历史目录修改不改原记录 |
-| `workout_sets` | id、workout_exercise_id、position、planned_weight/reps、actual_weight/reps、完成状态 | 预设与实际独立；未完成实际值为 NULL；感受层级待决策 |
+| `exercise_definitions` | id、name、aliases、主次肌群、器械、记录方式、重量计量与容量规则 | 稳定动作标识。服务端执行[动作属性限制 D-09](../product/training-workflow.md)，属性修改与首次完成并发时仍需保证一致性 |
+| `training_templates` | id、owner_id、name、version、内容快照 JSONB | 首版支持[模板管理](../product/training-workflow.md)。创建训练时复制内容，模板变更或删除不影响已有训练 |
+| `workouts` | id、owner_id、training_date、状态、主题/部位、整次训练感受（可选文本）、version、created_at | 正式训练；[训练起止规则](../product/training-workflow.md)已确认，具体存储设计待定；不限制同日次数 |
+| `workout_exercises` | id、workout_id、exercise_id、名称/主次肌群/器械/记录与计量规则快照、position | 保留当次动作顺序。历史统计使用当次快照，修改目录不追溯重算 |
+| `workout_sets` | id、workout_exercise_id、position、weight、reps、completed、completed_at、每组感受（可选单选值） | 每组一套数值，按 completed 判断是否计入实绩，补录允许无完成时间；感受选项见[训练记录规则](../product/training-workflow.md) |
 | `conversations` | id、owner_id、summary、summary_until_seq、summary_version、in_flight_turn_id、lease_expires_at、generation | 会话上下文与短租约，不是模型图 checkpoint |
 | `conversation_messages` | id、conversation_id、turn_id、seq、role、content、tool_calls/结果结构、created_at | 保留工具配对；UNIQUE(conversation_id,seq) |
 | `agent_turns` | id、owner_id、conversation_id、request_id、status、deadline、结果、错误与用量摘要 | UNIQUE(owner,conversation,request_id)；状态可为 running/succeeded/failed/interrupted |
@@ -111,9 +111,9 @@ erDiagram
 
 ## 6. 数据准确性与分析
 
-重量用明确精度的 numeric，次数用整数，不能用浮点累加作为训练账本。单位与特殊动作量纲待产品确认；不将自重、单侧、时间型动作自动算作普通公斤次数。年龄保存当前手动值及更新时间，不能借架构额外采集出生日期。
+重量用明确精度的 numeric，次数用整数，不能用浮点累加作为训练账本。训练重量以 kg 保存录入值。单侧训练两侧共用一条组记录，保存单侧重量和次数。按动作库的计量方式[计算容量](../product/analysis-dashboard.md)，双侧同步哑铃与单侧训练各自只乘二一次，杠铃总重不翻倍。不将自重、时间型动作自动算作普通公斤次数。年龄保存当前手动值及更新时间，不能借架构额外采集出生日期。
 
-训练日期和测量日期是 date；审计和实际操作时间是 UTC timestamptz。用户时区来自明确设置，不来自服务器新加坡地域。预设可变，已保存实际值独立存在；是否保存完整预设编辑历史、已完成组再改预设如何处理仍待产品确认。
+训练日期和测量日期是 date；审计和实际操作时间是 UTC timestamptz。用户时区来自明确设置，不来自服务器新加坡地域。每组仅保存当前重量与次数，不保存独立计划副本或编辑历史。并发控制用的 version 和幂等收据仍按原设计处理。
 
 完成数、训练次数、训练量、动作和部位比较由确定性计算产生，并附 `metric_policy_version`、日期区间、数据完整性和来源水位。具体公式、周期、有效训练标准、动作映射未确定时不能生成“最终正确”的指标实现。LLM只解释结果，不代替数据库进行精确统计。
 

@@ -1,6 +1,6 @@
 # 后端架构
 
-状态：**最小 Python/FastAPI 工程已通过 F-0002 Preview 验证：health、配置、真实 Data API 探针与浏览器 API 调用正常；登录和业务未实现。** 唯一入口补充自身目录供 helper 导入，产物测试从 bundle 根加载，避免补偿平台差异。数据身份/事务细节仍待 ADR-0002。当前实现见 [开发指南](../development.md)、[部署证据](../operations/deployment.md)；关联 [ADR-0001](adr/0001-project-and-entry.md)、[ADR-0002](adr/0002-data-api-repositories.md)、[ADR-0005](adr/0005-personal-authentication.md)。
+状态：**最小 Python/FastAPI 工程已通过 F-0002 Preview 验证：health、配置、真实 Data API 探针与浏览器 API 调用正常；F-0004 个人登录和训练已在本地与非生产库联调。** 唯一入口补充自身目录供 helper 导入，产物测试从 bundle 根加载，避免补偿平台差异。数据身份/事务按已接受的 ADR-0002。当前实现见 [开发指南](../development.md)、[部署证据](../operations/deployment.md)；关联 [ADR-0001](adr/0001-project-and-entry.md)、[ADR-0002](adr/0002-data-api-repositories.md)、[ADR-0005](adr/0005-personal-authentication.md)。
 
 ## 1. 实际入口与两层路由
 
@@ -85,18 +85,18 @@ Router 处理认证、解析、DTO、HTTP 状态；Service 负责业务编排和
 
 | 服务 | 主要职责 | HTTP 接口候选，均待实现 |
 | --- | --- | --- |
-| TrainingService | 查询历史/模板、保存待确认方案、确认安排、修改预设、记录实际与完成 | `/v1/workouts`、`/v1/preparations`、`/v1/actions/{id}/confirm` |
+| TrainingService | 查询历史/模板、保存待确认方案、确认安排、修改组数值、标记与撤销完成 | `/v1/workouts`、`/v1/preparations`、`/v1/actions/{id}/confirm` |
 | ProfileService | 五项身体信息与日期测量记录 | `/v1/profile`、`/v1/body-measurements` |
 | AnalysisService | 获取确定性统计与可追溯的分析输入/结果 | `/v1/dashboard`、`/v1/analyses` |
 | ConversationService | 会话、消息、turn、上下文与结果查询 | `/v1/conversations`、`/v1/conversations/{id}/turns` |
 | MemoryService | 已确认跨会话记忆、候选与来源管理 | 复用待确认动作通道；记忆维护范围待确认 |
 | AuthenticationService | 数据库账号密码验证、登录/登出、数据库登录态过期校验 | `/v1/auth/session` |
 
-开始/结束、撤销、已完成记录修改等 API 在产品细则确认后再开放。统计计算由 AnalysisService 或有版本的数据库聚合函数完成，LLM 负责解读，不负责充当计算器。
+[训练起止与回顾补录](../product/training-workflow.md)的产品规则已确认。TrainingService 在查询当前训练、创建新训练或读取相关统计时统一检查超时。已实现 /v1/training，Service 处理超时和版本，domain 负责汇总。具体契约见 [F-0004 plan](../features/F-0004-training/plan.md)。统计计算由 AnalysisService 或有版本的数据库聚合函数完成，LLM 负责解读，不负责充当计算器。
 
 ## 6. 正确性与异常
 
-写操作使用 `request_id/operation_id`、`expected_version` 和服务端可信 actor。页面与 Agent 遵守相同规则：保存前重新读取当前预设；默认完成时在事务内将预设复制到实际值；明确实际值按用户输入保存。不能在前端计算好默认值后忽略服务器最新版本。
+写操作使用 `request_id/operation_id`、`expected_version` 和服务端可信 actor。页面与 Agent 共用一套组数值。完成时校验版本并沿用服务端当前值，若用户同时指定修改则与完成状态原子保存。整动作完成只处理未完成组。直接改数不切换状态，撤销完成保留数值。复制训练或套用模板时新组均未完成。
 
 统一错误体建议包含 `code`、可读 `message`、`request_id`、`retryable` 与必要的当前 version。401 会话失效；409 版本/幂等/确认冲突；422 参数或业务字段不合法；429 资源/频率限制；503 依赖不可用。网络断开后的写入结果未知须返回或记录可查询状态，不能断言“没有保存”。
 
@@ -122,3 +122,7 @@ HTTP 客户端可复用连接以减少延迟，但只作为可丢弃资源。初
 - [Makers Cloud Functions](https://pages.edgeone.ai/document/cloud-functions)：运行时和限制。
 - [FastAPI 多模块应用](https://fastapi.tiangolo.com/tutorial/bigger-applications/)：APIRouter 与依赖组织；本轮网络正文读取不完整，具体写法在实现前核对。
 - [LangChain Tools](https://docs.langchain.com/oss/python/langchain/tools)：包装应用服务、使用可信运行上下文。
+
+F-0004 的 POST /api/v1/training 支持 duplicate，按 action 和 index 在源组后插入未完成组。逐组命令成功可附 update（workout、locked、recent、today、now）。幂等回放可仅返回 id 和 version，客户端重新读取。
+
+T-11 手动 create、copy（含套用模板）直接 ready，旧草稿仍可保存，模板与补录生命周期不变。move、remove、start、cancel 同样返回 update，沿用原有 owner、版本、请求指纹和原子提交。

@@ -1,6 +1,6 @@
 # 第一版技术架构总览
 
-状态：**最小 TS/FastAPI 工程、配置日志、Repository/HTTP 边界与完整包已通过 F-0002 Preview 验证；业务功能未实现，Production 未更新。** ADR-0001、0003、0004、0005、0006 已确认，ADR-0002 仍为业务身份/事务提案。当前实现见 [开发指南](../development.md)、[F-0002 verification](../features/F-0002-makers-cloud-validation/verification.md)；下文业务目录、接口、表与预算仍为设计。
+状态：**最小 TS/FastAPI 工程、配置日志、Repository/HTTP 边界与完整包已通过 F-0002 Preview 验证；F-0004 训练已在本地连接真实隔离表，Production 未更新。** ADR-0001、0003、0004、0005、0006 已确认，ADR-0002 于 2026-12-30 接受并验证。当前实现见 [开发指南](../development.md)、[F-0002 verification](../features/F-0002-makers-cloud-validation/verification.md)；下文业务目录、接口、表与预算仍为设计。
 
 F-0002 completed：入口路径/精确页面 rewrite 已按授权修复并发布 Preview dpzvcnwytb1v；页面、health、Python 3.10.11/配置、真实浏览器和 Data API 插入/查询通过。历史失败和当前限制见[部署报告](../operations/deployment.md)；accepted ADR 不变，0002 不自动接受。
 
@@ -10,7 +10,7 @@ F-0002 completed：入口路径/精确页面 rewrite 已按授权修复并发布
 
 依据：[产品定义](../product/product-definition.md)、[训练流程](../product/training-workflow.md)、[身体信息](../product/body-profile.md)、[大盘](../product/analysis-dashboard.md)、[开放问题](../product/decisions.md)。
 
-产品已确认“预设可修改”“完成默认使用当前预设”“实际不同可以明确记录”“正式训练安排须经用户确认”。开始/结束、撤销纠正、模板维护、同日记录、训练类型、统计公式和建议边界仍待产品决策。架构保留表达这些规则的能力，不替用户决定规则。
+产品已确认“每组仅一套重量与次数，完成状态区分安排与实绩”“正式训练安排须经用户确认”。同日可有多次训练，整次历史补录直接记录实际值。训练模板管理、训练日期、起止、修改撤销及补录规则见[训练准备与记录流程](../product/training-workflow.md)。同日身体测量规则、统计公式和建议边界仍待产品决策。
 
 ## 2. 推荐方案
 
@@ -42,13 +42,13 @@ Redis、MQ、向量数据库、微服务、常驻后台 Worker、平台沙箱和
 
 | 项目现状 | 架构阶段的处理 |
 | --- | --- |
-| `frontend/src/` 已为 TS/TSX，含 app、system、shared/api | 基础路由/API Client、tsc、测试与检查已实现；业务页面未实现 |
+| `frontend/src/` 已为 TS/TSX，含 app、system、shared/api | 基础路由/API Client、tsc、测试与检查已实现；训练及登录页面已接入 |
 | `backend/main.py` 薄入口 + `fitnessbot` 分层包 | 外部 `/api/health`；内部 `/health`；配置/日志与基础边界已实现 |
 | `scripts/prepare-edgeone.mjs` 已复制完整 Python 包与生产锁定依赖 | 本地隔离导入/唯一入口/产物检查通过；云端发现仍待验证 |
 | `cloud-functions/api/index.py` 是生成文件 | 继续由构建生成，不在这里维护另一套业务源码 |
 | `edgeone.json` 在安装阶段生成函数，输出 `frontend/dist` | 延续已使用的组织方式，增加资源预算和必要配置 |
 | `.edgeone/project.json` 关联 `fitnessbot-overseas` | 延续当前关联；当前云端运行状态未在本轮重新验收 |
-| 当前工作目录没有 Git 仓库 | 将来的版本管理和 CI 前需要初始化或接入仓库，本轮不执行 |
+| 已接入 Git | F-0004 基线 ab03848，保留未提交文档 |
 
 README 记录的既往 HelloWorld 部署只证明此前的单文件链路，不证明 LangChain、多模块、数据库或 Blob 已可用。
 
@@ -93,10 +93,10 @@ LangChain 文档下载有分块传输不完整问题，本轮已读到 Agent 核
 | ADR | 方案 | 状态与剩余事项 |
 | --- | --- | --- |
 | [0001 项目与入口](adr/0001-project-and-entry.md) | 一个项目、唯一 FastAPI 入口、完整包生成 | 已确认；F-0002 唯一入口/加载路径/Preview 页面与 API 已实测 |
-| [0002 数据访问](adr/0002-data-api-repositories.md) | 服务端 Data API + Repository；跨表事务用 SQL RPC | 平台身份/事务实现提案待确认与验证；已删去常规概念的冗长解释 |
+| [0002 数据访问](adr/0002-data-api-repositories.md) | 服务端 Data API + Repository；跨表事务用 SQL RPC | 已接受，F-0004 合成数据隔离、幂等、并发和回滚通过；已删去常规概念的冗长解释 |
 | [0003 Agent 执行与记忆](adr/0003-agent-execution-and-memory.md) | 有界同步 JSON；应用保存历史；中断后检查业务结果；确认卡片 | 已确认推荐方案；纯自然语言确认细则与平台验证留到后续 |
 | [0004 Blob 适配](adr/0004-blob-adapter.md) | 同项目薄 Node 函数使用官方 SDK | 已确认推荐方案；待实施验证 |
-| [0005 个人鉴权](adr/0005-personal-authentication.md) | 数据库账号/密码哈希 + 有过期时间的数据库登录态 + Cookie | 已按用户补充确认；具体有效时长和实现参数待确定 |
+| [0005 个人鉴权](adr/0005-personal-authentication.md) | 数据库账号/密码哈希 + 有过期时间的数据库登录态 + Cookie | 已实现，默认 7 天，见 ADR-0005 |
 | [0006 资源与地域](adr/0006-region-and-resource-baseline.md) | 延续 overseas；新加坡；仅免费套餐 | 已确认；F-0002 已复用原库/绑定、核实函数新加坡地域；额度/最大压力限制见报告 |
 
 用户提供的原库已由 F-0002 核实并复用，保留原 FITNESS_PG 绑定、专用表和合成记录；没有创建/删除数据库或付费升级。此前关于原空库的授权不扩大为删除当前库/记录。

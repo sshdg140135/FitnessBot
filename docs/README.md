@@ -1,14 +1,15 @@
 # 项目文档索引
 
-F-0002 已 completed，2026-12-29 发布原项目 Preview，页面/health/配置/真实浏览器/Data API 验证通过。业务/Agent 开发尚未开始；证据以正文为准。
+F-0002 已 completed，2026-12-29 发布原项目 Preview，页面/health/配置/真实浏览器/Data API 验证通过。训练研发已启动，Agent 未启动；证据以正文为准。
 
 ## 哪类问题看哪里
 
 | 问题或影响范围 | 先读 | 按需补读 |
 | --- | --- | --- |
 | AI 任务边界、确认、协作流程 | [AGENTS.md](../AGENTS.md) | [文档管理](governance.md)、相关 Skill |
+| 需求讨论进度、新会话接手 | [产品目录与进度](product/README.md) | [确认记录和开放问题](product/decisions.md) |
 | 产品价值、MVP 内外、规则是否确认 | [产品定义](product/product-definition.md) | [产品目录](product/README.md)、[开放问题](product/decisions.md) |
-| 训练准备、复用、预设、完成记录 | [训练流程](product/training-workflow.md) | [后端](architecture/backend.md)、[数据](architecture/database.md)、[前端](architecture/frontend.md)；涉及自然语言再读 Agent |
+| 训练准备、复用、每组数值与完成状态 | [训练流程](product/training-workflow.md) | [后端](architecture/backend.md)、[数据](architecture/database.md)、[前端](architecture/frontend.md)；涉及自然语言再读 Agent |
 | 身体字段、缺失、历史记录 | [身体信息](product/body-profile.md) | 后端、数据、前端；涉及分析再读大盘 |
 | 趋势、统计口径、分析与建议 | [大盘产品](product/analysis-dashboard.md) | 数据、[Agent](architecture/agent.md)、前端 |
 | 页面、TS、状态刷新、前后端契约 | [前端](architecture/frontend.md) | 对应产品领域、后端；写入再读数据 |
@@ -43,23 +44,24 @@ F-0002 已 completed，2026-12-29 发布原项目 Preview，页面/health/配置
 | ADR | 决策状态 | 实现/验证状态 |
 | --- | --- | --- |
 | [0001 项目与入口](architecture/adr/0001-project-and-entry.md) | accepted（已接受） | 唯一入口/加载路径修复已在新 Preview 验证，页面/health/runtime 正常 |
-| [0002 Data API 与事务](architecture/adr/0002-data-api-repositories.md) | proposed（提案） | 临时表的 Python HTTP 协议/插入/查询已实测；业务身份/RPC 仍待确认与验证 |
+| [0002 Data API 与事务](architecture/adr/0002-data-api-repositories.md) | accepted（2026-12-30） | 临时表的 Python HTTP 协议/插入/查询已实测；F-0004 非生产原库已验证身份、并发、权限与回滚 |
 | [0003 Agent 执行与记忆](architecture/adr/0003-agent-execution-and-memory.md) | accepted | 未实现，自然语言确认细则仍待产品决定 |
 | [0004 Blob 薄适配](architecture/adr/0004-blob-adapter.md) | accepted | 未实现/未验证 |
-| [0005 个人鉴权](architecture/adr/0005-personal-authentication.md) | accepted（按用户补充修订） | 未实现，期限及算法参数待实施确定 |
+| [0005 个人鉴权](architecture/adr/0005-personal-authentication.md) | accepted（按用户补充修订） | F-0004 已实测本地 Cookie、数据库登录态与过期撤销，未部署 |
 | [0006 地域与免费套餐](architecture/adr/0006-region-and-resource-baseline.md) | accepted | 原新加坡库/函数地域已核实，绑定/测试表保留；实际包部署通过，最大时限/压力未压测 |
 
 目前无 rejected（否决）、deprecated（废弃）或 superseded（被替代）ADR。0005 的原文修订不是另一份被替代 ADR；不虚构替代关系。状态定义和后续登记规则见文档管理。
 
 ## 当前 Feature
 
-当前无在开发的 Feature。F-0003 本地研发流程建设已完成。F-0001/F-0002 沿用历史状态。
+训练模块需求已定稿，开发会话从 [F-0004 恢复点](features/F-0004-training/tasks.md)接手。已授权研发和非生产隔离测试。F-0001/F-0002 沿用历史状态。
 
 | Feature | 状态（取自 spec） | 范围/阻塞 |
 | --- | --- | --- |
 | [F-0001 最小工程初始化](features/F-0001-engineering-bootstrap/spec.md) | completed | 本地初始化已交付，历史证据见 verification；其工程云端结果由 F-0002 记录 |
 | [F-0002 Makers 云端验证](features/F-0002-makers-cloud-validation/spec.md) | completed | Preview dpzvcnwytb1v；44 Python/11 前端、本地构建、真实浏览器/health/runtime/Data API 通过；Production 未更新 |
 | [F-0003 自主研发工作流](features/F-0003-feature-development/spec.md) | DONE | 本地协作、恢复和验证 |
+| [F-0004 训练模块](features/F-0004-training/spec.md) | DONE | AC-01 至 AC-09 与 T-11 连续训练通过，含真实非生产库和 Edge 移动端，[120 项动作清单](features/F-0004-training/catalog.md)已确认。未部署 |
 
 [Feature 目录入口](features/README.md)。演练 `EXAMPLE-weight-history` 不占 F 编号，不进入真实开发队列。
 

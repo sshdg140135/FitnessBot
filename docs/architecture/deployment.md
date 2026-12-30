@@ -1,6 +1,6 @@
 # 开发、验证与部署架构
 
-状态：**最小 TS/FastAPI 工程已完成本地检查与 F-0002 Preview 验证；只操作专用测试表，未更新 Production 或接入 Blob。** edgeone.json 保留原安装/构建/输出配置，仅补精确 /system rewrite；完整包与官方路由检查由脚本生成。组织/Blob/新加坡/免费套餐决定不变。命令见 [根 README](../../README.md)，证据见 [verification](../features/F-0002-makers-cloud-validation/verification.md)，关联 [ADR-0001](adr/0001-project-and-entry.md)、[ADR-0004](adr/0004-blob-adapter.md)、[ADR-0006](adr/0006-region-and-resource-baseline.md)。
+状态：**最小 TS/FastAPI 工程已完成本地检查与 F-0002 Preview 验证；F-0004 另获授权在原库新增隔离表、函数和合成账号，未部署训练代码，未更新 Production 或接入 Blob。** edgeone.json 保留原安装/构建/输出配置，仅补精确 /system rewrite；完整包与官方路由检查由脚本生成。组织/Blob/新加坡/免费套餐决定不变。命令见 [根 README](../../README.md)，证据见 [verification](../features/F-0002-makers-cloud-validation/verification.md)，关联 [ADR-0001](adr/0001-project-and-entry.md)、[ADR-0004](adr/0004-blob-adapter.md)、[ADR-0006](adr/0006-region-and-resource-baseline.md)。
 
 F-0002 completed：入口导入路径和页面 rewrite 修复已由新 Preview 验证，health/runtime/真实浏览器/Data API 正常；实际 Python 3.10.11、函数地域 ap-singapore，原 Production 保留。测试记录保留，限制与历史失败唯一维护在[运维报告](../operations/deployment.md)。
 
@@ -31,7 +31,7 @@ Python生产依赖由平台根据 `cloud-functions/requirements.txt`安装，版
 
 延续本目录当前海外项目关联，不在本轮切换项目或区域。Cloud Function海外默认地域官方为新加坡，数据库地域已确定为新加坡，且仅使用免费套餐；实际函数地域与绑定环境仍待核对。免费版不支持修改函数地域。项目加速区域与数据库地域是两个不同设置。
 
-用户已有一个认为尚未绑定项目的空库。后续先核对库ID、工作空间、地域、内容和绑定；符合新加坡要求则复用并绑定，否则在免费配额内替换。用户已授权必要时删除此前提及的原空库，实际删除前核实准确目标、空库状态及无其他依赖；本轮不执行这些操作。
+以下为 F-0002 之前的历史计划，原库现已绑定且有数据，不得据此删除。用户已有一个认为尚未绑定项目的空库。后续先核对库ID、工作空间、地域、内容和绑定；符合新加坡要求则复用并绑定，否则在免费配额内替换。用户已授权必要时删除此前提及的原空库，实际删除前核实准确目标、空库状态及无其他依赖；本轮不执行这些操作。
 
 ## 3. 本地开发
 
@@ -51,14 +51,14 @@ F-0001 实测开发机 Node 24.22.1、backend/.venv Python 3.10.20 可用；根�
 
 不为每个DTO写机械测试；重点覆盖架构风险与已确认规则：
 
-1. **业务单元测试：** 当前预设默认完成、明确实际值、未确认不建正式训练、所有权、版本冲突、重复命令。
+1. **业务单元测试：** 按当前值完成、改数并完成、已完成组直接纠正、撤销保留数值、复制重置状态、未完成组不计入表现、未确认不建正式训练、所有权、版本冲突、重复命令。
 2. **API契约：** 同一服务的页面/工具输入、错误体、会话Cookie、Origin校验、未知路径、结果未知查询。
 3. **Data API集成：** 独立测试库；Python请求头、URL、字段、分页、零行、RPC回滚、执行权限、幂等与并发。
 4. **Agent测试：** 模型替身验证工具选择/错误恢复路径；选定厂商后做少量真实中文工具调用与预算测试。
 5. **产物验证：** Linux/Python3.10依赖、包尺寸、唯一入口、完整helper导入、敏感文件排除。
 6. **云端烟测：** SPA深链接、API前缀、内部模块负向路径、真实配置、Blob适配、超时与重试。
 
-产品未决的开始/结束、撤销、统计阈值等先标记待验收规则，不用测试假设补齐。真正的平台验证不能由本地TestClient替代。
+训练起止与误触恢复按[已确认的产品规则](../product/training-workflow.md)验收。未决的统计阈值等不以测试假设补齐。真正的平台验证不能由本地TestClient替代。
 
 ## 5. 发布流程
 

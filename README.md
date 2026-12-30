@@ -1,6 +1,6 @@
 # FitnessBot
 
-最小可运行工程：React + TypeScript + Vite SPA、Python 3.10 + FastAPI，按 EdgeOne Makers 单项目/唯一 Python 入口组织。目前只提供基础页面与 health，不包含训练、饮食、登录或 Agent 功能，也不接入 LangChain。
+当前工程采用 React + TypeScript + Vite SPA、Python 3.10 + FastAPI，按 EdgeOne Makers 单项目/唯一 Python 入口组织。F-0004 已接入个人登录、训练日历、逐组记录、动作库、模板及回顾。未部署本次变更。首版 120 项内置动作已确认，完整验收见 [F-0004](docs/features/F-0004-training/verification.md)。
 
 文档统一从 [docs/README.md](docs/README.md)进入；AI 协作见 [AGENTS.md](AGENTS.md)。自然语言新增、修改或恢复功能走 [feature-development](.agents/skills/feature-development/SKILL.md)。确认范围、非目标和验收后连续研发，单独的讨论或轻量修复按意图处理。完整开发与配置说明见 [开发指南](docs/development.md)，初始化证据见 [F-0001 verification](docs/features/F-0001-engineering-bootstrap/verification.md)，本轮真实云端/构建结果与限制见 [部署验证报告](docs/operations/deployment.md)。
 
@@ -18,7 +18,7 @@ npm.cmd --prefix frontend ci
 
 uv 可按 [官方安装说明](https://docs.astral.sh/uv/getting-started/installation/)安装。macOS/Linux 使用 backend/.venv/bin/python 和 npm。本项目运行脚本检查后端解释器必须为 3.10；不要求全局 py 启动器已注册它。
 
-配置可选；默认即可启动。需要调整时复制示例，不覆盖已有本地配置：
+仅 health 可无数据库启动。需要调整时复制示例，不覆盖已有本地配置：
 
 ```powershell
 Copy-Item backend/.env.example backend/.env.local
@@ -28,6 +28,13 @@ Copy-Item frontend/.env.example frontend/.env.local
 真实值只写本地忽略文件或服务器环境，不能写 .env.example 或 VITE_*。应用不读取根 .env；无数据库凭据也能运行 health，数据库访问不会伪装成功。
 
 Makers CLI Key 已按用户授权保存为 Windows User 级持久 `MAKERS_API_TOKEN`；机器级写入权限不足。项目 [scripts/makers.ps1](scripts/makers.ps1)读取 Windows 变量供 CLI 使用，不将值保存到项目。作用域、用法和已验证的部署流程见 [部署验证记录](docs/operations/deployment.md)。数据库仍使用独立凭据。
+
+## 训练模块配置
+
+1. 使用明确授权的非生产库，按 [隔离脚本与安装顺序](db/README.md)核对。原新加坡测试库已建表，不要重复执行。
+2. 在后端进程环境或忽略的 backend/.env.local 配置 FITNESS_ENV=development、FITNESS_ORIGIN=http://127.0.0.1:5173、FITNESS_PG_URL 和 FITNESS_PG_SECRET_KEY。URL、私钥只通过安全配置注入，不在终端打印或发给浏览器。管理 Key 与 Data API 私钥分开。固定业务时区 FITNESS_OFFSET_MINUTES 默认为 480，请按个人设置明确配置。FITNESS_SESSION_SECONDS 默认 604800。
+3. 已有账号直接登录。仅在获准初始化个人账号后，从根目录运行 `backend/.venv/Scripts/python.exe backend/provision.py`，交互核对数据库主机、输入账号和不回显密码。只新增，不重置。当前仅创建验收用随机账号，没有默认个人密码。
+4. 启动下列两个进程，打开首页登录。根路径查询参数 day、id 定位日期与详情。会话过期可重新登录，写入中断使用原页重试。/system 可单独检查进程。
 
 ## 本地启动
 
@@ -79,7 +86,7 @@ Makers 项目根选整个仓库根，不选 frontend。edgeone.json 在安装阶
 
 已按用户批准修复入口导入路径与 /system rewrite，发布到 fitnessbot-overseas 的 **Preview dpzvcnwytb1v**。首页/系统页/health 均 200，后台真实浏览器 API 调用成功，运行时为 Python 3.10.11。原新加坡库 FITNESS_PG 的专用测试表已通过 Python HTTP Data API 插入/查询/重复不重写验证，记录保留；Production 仍为原版本。
 
-44 项 Python/11 项前端测试、静态/格式检查及官方 Makers 构建通过。`scripts/build-makers.ps1` 执行构建、官方路由生成和注册/精确 rewrite 检查，构建时清除管理 Key；发布命令与实际结果唯一维护在[部署报告](docs/operations/deployment.md)。本地构建、平台 Success 和真实运行分别记录。
+F-0002 时的 44 项 Python/11 项前端测试、静态/格式检查及官方 Makers 构建通过。`scripts/build-makers.ps1` 执行构建、官方路由生成和注册/精确 rewrite 检查，构建时清除管理 Key；发布命令与实际结果唯一维护在[部署报告](docs/operations/deployment.md)。本地构建、平台 Success 和真实运行分别记录。
 
 F-0002 临时诊断源码默认关闭，Preview 测试开关已获批启用，错误/缺失验证值均被拒绝。FITNESS_VALIDATION_TOKEN 按用户授权派生，保存在 Windows User 及 Preview，同名变量供后台读取，值不写项目。部署日志/限制已记录，未做资源极限压力测试；2 项 jsdom→parse5 开发依赖安全告警仍为维护项，见报告。
 

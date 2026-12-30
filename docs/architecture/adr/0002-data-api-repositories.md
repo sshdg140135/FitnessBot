@@ -1,8 +1,8 @@
 # ADR-0002：Data API、Repository与数据库原子命令
 
-状态：**Makers实现选型提案，待确认与验证；未实现。** 用户已指出数据访问分层和事务是常规后端概念。本ADR只讨论Data API下的事务实现与数据库身份模式，不把常规分层作为重大选型。
+状态：**accepted，2026-12-30 用户在 F-0004 Q-01 明确接受服务端私钥、可信 owner、撤销公开权限和跨表 SQL RPC。** 实施与验证见 [F-0004](../../features/F-0004-training/verification.md)。 用户已指出数据访问分层和事务是常规后端概念。本ADR只讨论Data API下的事务实现与数据库身份模式，不把常规分层作为重大选型。
 
-F-0002 核对（2026-12-29）：已完成原库绑定/专用表 SQL，显式 pg_catalog 查询 RLS=true、匿名/登录角色无测试表权限。源码修复后，新 Preview 的 Python HTTP Data API 实际插入/查询成功，相同 UUID 不重写，管理 SQL 独立确认保存记录。官方 SDK 的私钥 apikey/Bearer key 与 /rest/v1 在临时测试范围得到验证；不将该证据扩大为接受业务身份/SQL RPC，整体仍 proposed。详见[操作报告](../../operations/deployment.md)。
+F-0002 核对（2026-12-29）：已完成原库绑定/专用表 SQL，显式 pg_catalog 查询 RLS=true、匿名/登录角色无测试表权限。源码修复后，新 Preview 的 Python HTTP Data API 实际插入/查询成功，相同 UUID 不重写，管理 SQL 独立确认保存记录。官方 SDK 的私钥 apikey/Bearer key 与 /rest/v1 在临时测试范围得到验证；不将该证据扩大为接受业务身份/SQL RPC，当时仍 proposed。详见[操作报告](../../operations/deployment.md)。
 
 ## 真正的决策点
 
@@ -36,8 +36,10 @@ Makers PostgreSQL没有本方案可以使用的TCP连接串，Python必须经HTT
 
 ## 待验证与确认
 
-待验证：实际URL和私钥请求头、RPC返回形状、函数执行权限、search_path、错误映射、幂等并发与回滚。标准JS SDK响应包装与Python原始HTTP形状不能混用。
+2026-12-30 更新：F-0004 原库 f4_ 隔离对象已实测，见[脚本和依赖](../../../db/README.md)及[验证](../../features/F-0004-training/verification.md)。写入由 f4_commit 一次 RPC 持锁完成。管理接口拒绝部分复合语句，改为多个受限函数内部调用，未拆成多次 HTTP 写。
 
-尚未单独确认的平台选型：服务端私钥+应用层owner校验、跨表事务通过少量SQL RPC实现。常规Service/DAO分层及事务语义不再作为需反复说明或确认的概念。
+原验证清单包括实际URL和私钥请求头、RPC返回形状、函数执行权限、search_path、错误映射、幂等并发与回滚。标准JS SDK响应包装与Python原始HTTP形状不能混用。
+
+本次已接受的平台选型：服务端私钥+应用层owner校验、跨表事务通过少量SQL RPC实现。常规Service/DAO分层及事务语义不再作为需反复说明或确认的概念。
 
 详细设计：[database](../database.md)、[backend](../backend.md)。官方：[SDK](https://makers.edgeone.link/document/postgresql-sdk-reference)、[权限与安全](https://makers.edgeone.link/document/postgresql-permissions-and-security)。

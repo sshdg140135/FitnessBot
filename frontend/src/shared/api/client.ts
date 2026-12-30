@@ -16,23 +16,45 @@ export class ApiClient {
     }
   }
 
-  async get<T>(
+  async post<T>(
+    path: string,
+    body: unknown,
+    decode: (value: unknown) => T,
+  ): Promise<T> {
+    return this.request(path, decode, undefined, body);
+  }
+  get<T>(path: string, decode: (value: unknown) => T, signal?: AbortSignal) {
+    return this.request(path, decode, signal);
+  }
+  private async request<T>(
     path: string,
     decode: (value: unknown) => T,
     signal?: AbortSignal,
+    body?: unknown,
   ): Promise<T> {
-    if (!/^\/(?!\/)[^\\\s?#]*$/.test(path))
+    if (!/^\/(?!\/)[^\\\s#]*$/.test(path))
       throw new Error('API endpoint must be a relative path.');
     const response = await fetch(`${this.baseUrl.replace(/\/$/, '')}${path}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+      method: body === undefined ? 'GET' : 'POST',
+      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: {
+        Accept: 'application/json',
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
       credentials: 'same-origin',
       signal,
     });
     const requestId = response.headers.get('x-request-id');
     if (!response.ok) {
+      if (response.status === 401 && path.startsWith('/v1/training'))
+        window.dispatchEvent(new Event('fitness-session-expired'));
+      const detail = path.startsWith('/v1/')
+        ? await response.json().catch(() => null)
+        : null;
       throw new ApiError(
-        `接口请求失败（HTTP ${response.status}）`,
+        typeof detail?.message === 'string'
+          ? detail.message
+          : `接口请求失败（HTTP ${response.status}）`,
         response.status,
         requestId,
       );

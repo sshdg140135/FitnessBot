@@ -1,7 +1,10 @@
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { Training } from '../features/training/Training';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { SystemPage } from '../features/system/SystemPage';
 
 export function App() {
+  const location = useLocation();
+  if (location.pathname === '/') return <Training />;
   return (
     <div className="app-shell">
       <header>
@@ -17,19 +20,6 @@ export function App() {
       </header>
       <main>
         <Routes>
-          <Route
-            path="/"
-            element={
-              <section>
-                <p className="eyebrow">FitnessBot</p>
-                <h1>从这里开始</h1>
-                <p>个人训练助手的基础工程已就绪。</p>
-                <Link className="button-link" to="/system">
-                  查看系统状态
-                </Link>
-              </section>
-            }
-          />
           <Route path="/system" element={<SystemPage />} />
           <Route
             path="*"

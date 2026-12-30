@@ -14,6 +14,9 @@ class Settings(BaseModel):
 
     environment: Literal["development", "test", "production"] = "production"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    origin: str | None = None
+    lifetime: int = Field(default=604800, ge=60, le=2592000)
+    offset: int = Field(default=480, ge=-720, le=840)
     pg_url: str | None = None
     pg_secret_key: SecretStr | None = None
     validation_enabled: bool = False
@@ -45,6 +48,9 @@ class EnvironmentSettingsSource:
         fields = {
             "environment": values.get("FITNESS_ENV") or "production",
             "log_level": values.get("FITNESS_LOG_LEVEL") or "INFO",
+            "origin": values.get("FITNESS_ORIGIN") or None,
+            "lifetime": values.get("FITNESS_SESSION_SECONDS") or 604800,
+            "offset": values.get("FITNESS_OFFSET_MINUTES") or 480,
             "pg_url": values.get("FITNESS_PG_URL") or None,
             "pg_secret_key": values.get("FITNESS_PG_SECRET_KEY") or None,
             "validation_enabled": values.get("FITNESS_VALIDATION_ENABLED") or False,
