@@ -47,7 +47,7 @@ F-0002 已 completed，2026-12-29 发布原项目 Preview，页面/health/配置
 | [0002 Data API 与事务](architecture/adr/0002-data-api-repositories.md) | accepted（2026-12-30） | 临时表的 Python HTTP 协议/插入/查询已实测；F-0004 非生产原库已验证身份、并发、权限与回滚 |
 | [0003 Agent 执行与记忆](architecture/adr/0003-agent-execution-and-memory.md) | accepted | 未实现，自然语言确认细则仍待产品决定 |
 | [0004 Blob 薄适配](architecture/adr/0004-blob-adapter.md) | accepted | 未实现/未验证 |
-| [0005 个人鉴权](architecture/adr/0005-personal-authentication.md) | accepted（按用户补充修订） | F-0004 已实测本地 Cookie、数据库登录态与过期撤销，未部署 |
+| [0005 个人鉴权](architecture/adr/0005-personal-authentication.md) | accepted（按用户补充修订） | F-0004 已实测本地 Cookie、数据库登录态与过期撤销，Preview 登录通过 |
 | [0006 地域与免费套餐](architecture/adr/0006-region-and-resource-baseline.md) | accepted | 原新加坡库/函数地域已核实，绑定/测试表保留；实际包部署通过，最大时限/压力未压测 |
 
 目前无 rejected（否决）、deprecated（废弃）或 superseded（被替代）ADR。0005 的原文修订不是另一份被替代 ADR；不虚构替代关系。状态定义和后续登记规则见文档管理。
@@ -61,7 +61,7 @@ F-0002 已 completed，2026-12-29 发布原项目 Preview，页面/health/配置
 | [F-0001 最小工程初始化](features/F-0001-engineering-bootstrap/spec.md) | completed | 本地初始化已交付，历史证据见 verification；其工程云端结果由 F-0002 记录 |
 | [F-0002 Makers 云端验证](features/F-0002-makers-cloud-validation/spec.md) | completed | Preview dpzvcnwytb1v；44 Python/11 前端、本地构建、真实浏览器/health/runtime/Data API 通过；Production 未更新 |
 | [F-0003 自主研发工作流](features/F-0003-feature-development/spec.md) | DONE | 本地协作、恢复和验证 |
-| [F-0004 训练模块](features/F-0004-training/spec.md) | DONE | AC-01 至 AC-09 与 T-11 连续训练通过，含真实非生产库和 Edge 移动端，[120 项动作清单](features/F-0004-training/catalog.md)已确认。未部署 |
+| [F-0004 训练模块](features/F-0004-training/spec.md) | DONE | T-14 已完成组修改与向下应用已获用户验收，已发布 [Preview dptmavpazeqy](operations/deployment.md) |
 
 [Feature 目录入口](features/README.md)。演练 `EXAMPLE-weight-history` 不占 F 编号，不进入真实开发队列。
 

@@ -47,3 +47,11 @@
 T-10 复用 change_item 和 CAS。逐组写成功附目标训练和动作索引，收据回放仍重读。运行 npm.cmd run verify 和 backend 下 .venv/Scripts/python.exe -m integration.mobile，检查请求数与弹层边界。
 
 T-11 使用同标签页暂存未确认命令，按训练隔离，固定请求 ID 和版本，串行提交，失败先查收据，冲突停队核对。服务端仍为唯一账本。执行 npm.cmd run verify、backend 下 .venv/Scripts/python.exe -X utf8 -m integration.mobile 与队列回归。
+
+T-12 用户授权云端部署。沿用原 Preview 与隔离库，不更新 Production。test 环境显式配置 FITNESS_ORIGIN=makers-preview。浏览器 Origin 须为本项目 HTTPS 部署域名。公开 Host 可见时精确匹配，代理替换 Host 时额外要求 Sec-Fetch-Site 为 same-origin。固定来源配置不变。执行 npm.cmd run verify、scripts/build-makers.ps1 和运维报告 Preview 发布命令，核对版本、健康、登录及跨来源拒绝。
+
+T-13 训练中使用原生数字输入，离开字段或按 Enter 提交合法值。组菜单分开提供重量、次数的向下应用。增加 `apply_down` 命令，按动作实例和零基来源组从当前版本读取单一字段，一次聚合提交全部目标。沿用现有版本、收据、增量回执及前端 Journal。无自定义键盘、数据库结构变更或部署。
+
+T-13 从根目录执行 `npm.cmd run verify`，覆盖领域与 TestClient、前端组件与 Journal 以及构建。在 Edge 390×844 验证输入失焦保存、完成顺序、从已完成组发起两次独立向下应用及跨过已完成目标组。数据库隔离联调与部署单独记录。
+
+T-14 复用 `apply_down`、组内数值输入、增量回执和统计，放开下方已完成组及训练已结束状态。根目录执行 `npm.cmd run verify`，用 TestClient 与 Journal 校验已完成组纳入更新、记录元数据保留、统计重算，并用 Edge 移动视口验收已结束训练。

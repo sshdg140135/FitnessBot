@@ -63,6 +63,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('training journal', () => {
+  it('projects corrections to completed groups after training ends', () => {
+    const finished: Workout = {
+      ...completed,
+      state: 'ended',
+      items: completed.items.map((item) => ({
+        ...item,
+        sets: [
+          ...item.sets,
+          { ...item.sets[0]!, kg: 20, reps: 4, feeling: '吃力' },
+        ],
+      })),
+    };
+    const command = { op: 'apply_down', action: 'a', index: 0 };
+    const heavier = preview(finished, { ...command, field: 'kg' }, w.day);
+    expect(heavier.items[0]!.sets[1]).toMatchObject({
+      kg: 12,
+      reps: 4,
+      done: true,
+      feeling: '吃力',
+    });
+    expect(heavier.items[0]!.stats.volume).toBe(120);
+    const updated = preview(heavier, { ...command, field: 'reps' }, w.day);
+    expect(updated.items[0]!.sets[1]).toMatchObject({
+      kg: 12,
+      reps: 6,
+      at: finished.items[0]!.sets[1]!.at,
+    });
+    expect(updated.items[0]!.stats.volume).toBe(144);
+  });
+
   it('keeps the next operation visible while serializing revisions', async () => {
     let release!: (r: Response) => void;
     const fetch = vi

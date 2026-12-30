@@ -4,11 +4,13 @@ export function Sheet({
   close,
   children,
   half = false,
+  footer,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   half?: boolean;
+  footer?: ReactNode;
 }) {
   useEffect(() => {
     const old = document.body.style.overflow;
@@ -27,7 +29,7 @@ export function Sheet({
       <div
         role="dialog"
         aria-label={title}
-        className={'sheet ' + (half ? 'half' : '')}
+        className={`sheet${half ? ' half' : ''}${footer ? ' sheetWithFooter' : ''}`}
       >
         <div className="bar">
           <strong>{title}</strong>
@@ -35,7 +37,14 @@ export function Sheet({
             ×
           </button>
         </div>
-        {children}
+        {footer ? (
+          <>
+            <div className="sheetBody">{children}</div>
+            <footer className="sheetFooter">{footer}</footer>
+          </>
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

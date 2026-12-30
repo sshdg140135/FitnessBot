@@ -148,6 +148,7 @@ class TrainingService:
             "duplicate",
             "drop",
             "values",
+            "apply_down",
             "complete",
             "undo",
             "feel",

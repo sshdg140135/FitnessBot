@@ -12,6 +12,47 @@ import {
 } from './model';
 import { Sheet } from './Sheet';
 
+const trainingTextLimit = 200;
+
+function TrainingTime({
+  label,
+  value,
+  readOnly = false,
+  onChange,
+}: {
+  label: '开始' | '结束';
+  value: string;
+  readOnly?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [date = '', time = ''] = value.split('T');
+  return (
+    <fieldset>
+      <legend>{label}时间</legend>
+      <input
+        aria-label={label + '日期'}
+        type="date"
+        value={date}
+        readOnly={readOnly}
+        aria-invalid={!date && !!time}
+        onChange={(e) =>
+          onChange(e.target.value ? e.target.value + 'T' + time : '')
+        }
+      />
+      <input
+        aria-label={label + '时间'}
+        type="time"
+        value={time}
+        readOnly={readOnly}
+        aria-invalid={!time && !!date}
+        onChange={(e) =>
+          onChange(e.target.value ? date + 'T' + e.target.value : '')
+        }
+      />
+    </fieldset>
+  );
+}
+
 export function HistorySheet({
   item,
   target,
@@ -196,16 +237,25 @@ export function Settings({
   day: string;
 }) {
   const template = w.kind === 'template';
+  const ended = !template && w.state === 'ended';
+  const canEditStart = ended && w.started_by === 'backfill';
+  const savedStart = localTime(w.start, zone);
+  const savedEnd = localTime(w.end, zone);
   const [asTemplate, setTemplate] = useState(false);
   const [name, setName] = useState(w.name);
   const [part, setPart] = useState(w.part);
   const [note, setNote] = useState(w.note);
   const [date, setDate] = useState(w.day);
-  const [start, setStart] = useState(localTime(w.start, zone));
-  const [end, setEnd] = useState(localTime(w.end, zone));
+  const [start, setStart] = useState(savedStart);
+  const [end, setEnd] = useState(savedEnd);
   const [feel, setFeel] = useState(w.feeling);
   const [plan, setPlan] = useState(
     w.items.map((i) => i.sets.map((r) => ({ kg: r.kg, reps: r.reps }))),
+  );
+  const startDay = ended ? start.split('T')[0] : '';
+  const trainingDay = startDay || date;
+  const incompleteTime = [start, end].some(
+    (value) => value.startsWith('T') || value.endsWith('T'),
   );
   function submit() {
     if (asTemplate) {
@@ -213,31 +263,72 @@ export function Settings({
       return;
     }
     const fields: Fields = { op: 'edit', name, part, note };
-    if (!template) fields.day = date;
-    if (w.state === 'ended') {
+    if (!template) fields.day = trainingDay;
+    if (ended) {
       fields.feeling = feel;
-      if (end !== localTime(w.end, zone)) fields.end = end ? end + zone : null;
-      if (start !== localTime(w.start, zone))
+      // The service shifts existing timestamps when the record moves to another day.
+      if (end !== savedEnd || (startDay && trainingDay !== w.day && end))
+        fields.end = end ? end + zone : null;
+      if (canEditStart && start !== savedStart)
         fields.start = start ? start + zone : null;
     }
     save(fields, () => {
       close();
-      if (date && date !== w.day) navigate(w.id, date);
+      if (trainingDay && trainingDay !== w.day) navigate(w.id, trainingDay);
     });
   }
+  const actions = (
+    <>
+      <button
+        className="primary wide"
+        onClick={submit}
+        disabled={ended && !asTemplate && incompleteTime}
+      >
+        {asTemplate ? '确认保存模板' : '保存修改'}
+      </button>
+      {!asTemplate && (
+        <div className="actions">
+          {!template && (
+            <button onClick={() => setTemplate(true)}>保存为模板</button>
+          )}
+          <button
+            onClick={() =>
+              save({ op: template ? 'template' : 'copy', day }, (id) =>
+                navigate(id, day),
+              )
+            }
+          >
+            复制{template ? '模板' : '训练'}
+          </button>
+          <button
+            className="danger"
+            onClick={async () => {
+              if (await ask('确认删除整份记录？'))
+                save({ op: 'delete', confirmed: true }, () => navigate());
+            }}
+          >
+            删除{template ? '模板' : '训练'}
+          </button>
+        </div>
+      )}
+    </>
+  );
   return (
     <Sheet
       title={asTemplate ? '保存为模板' : template ? '编辑模板' : '训练设置'}
       close={close}
+      footer={ended ? actions : undefined}
     >
-      <label>
-        名称
-        <input value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label>
-        训练部位
-        <input value={part} onChange={(e) => setPart(e.target.value)} />
-      </label>
+      <div className="settingsIdentity">
+        <label>
+          名称
+          <input value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label>
+          训练部位
+          <input value={part} onChange={(e) => setPart(e.target.value)} />
+        </label>
+      </div>
       {asTemplate ? (
         w.items.map((i, n) => (
           <div key={i.id}>
@@ -280,7 +371,7 @@ export function Settings({
         ))
       ) : (
         <>
-          {!template && (
+          {!template && !startDay && (
             <label>
               训练日期
               <input
@@ -290,69 +381,42 @@ export function Settings({
               />
             </label>
           )}
-          <label>
-            备注
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-          {w.state === 'ended' && (
-            <>
-              {w.started_by === 'backfill' && (
-                <label>
-                  开始时间（可留空）
-                  <input
-                    type="datetime-local"
-                    value={start}
-                    onChange={(e) => setStart(e.target.value)}
-                  />
-                </label>
-              )}
-              <label>
-                结束时间
-                <input
-                  type="datetime-local"
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              </label>
+          {ended && (
+            <div className="settingsTimes">
+              <TrainingTime
+                label="开始"
+                value={start}
+                readOnly={!canEditStart}
+                onChange={setStart}
+              />
+              <TrainingTime label="结束" value={end} onChange={setEnd} />
+            </div>
+          )}
+          <div className="settingsNotes">
+            <label>
+              备注
+              <textarea
+                value={note}
+                maxLength={
+                  ended ? Math.max(trainingTextLimit, note.length) : undefined
+                }
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </label>
+            {ended && (
               <label>
                 整次训练感受
                 <textarea
                   value={feel}
+                  maxLength={Math.max(trainingTextLimit, feel.length)}
                   onChange={(e) => setFeel(e.target.value)}
                 />
               </label>
-            </>
-          )}
+            )}
+          </div>
         </>
       )}
-      <button className="primary wide" onClick={submit}>
-        {asTemplate ? '确认保存模板' : '保存修改'}
-      </button>
-      {!asTemplate && (
-        <div className="actions">
-          {!template && (
-            <button onClick={() => setTemplate(true)}>保存为模板</button>
-          )}
-          <button
-            onClick={() =>
-              save({ op: template ? 'template' : 'copy', day }, (id) =>
-                navigate(id, day),
-              )
-            }
-          >
-            复制{template ? '模板' : '训练'}
-          </button>
-          <button
-            className="danger"
-            onClick={async () => {
-              if (await ask('确认删除整份记录？'))
-                save({ op: 'delete', confirmed: true }, () => navigate());
-            }}
-          >
-            删除{template ? '模板' : '训练'}
-          </button>
-        </div>
-      )}
+      {!ended && actions}
     </Sheet>
   );
 }

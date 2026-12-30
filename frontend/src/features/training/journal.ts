@@ -24,6 +24,7 @@ export const quickOps = new Set([
   'complete',
   'undo',
   'values',
+  'apply_down',
   'feel',
   'move',
   'remove',
@@ -37,6 +38,7 @@ const labels: Record<string, string> = {
   complete: '完成',
   undo: '撤销',
   values: '修改',
+  apply_down: '向下应用',
   feel: '感受',
   move: '排序',
   remove: '移除动作',
@@ -55,7 +57,11 @@ function describe(w: Workout, f: Fields) {
           v.kg == null ? '' : v.kg + ' kg',
           v.reps == null ? '' : v.reps + ' 次',
         ].join(' ')
-      : f.feeling,
+      : f.op === 'apply_down'
+        ? f.field === 'kg'
+          ? '重量'
+          : '次数'
+        : f.feeling,
     typeof f.position === 'number' ? '第' + (f.position + 1) + '位' : '',
   ]
     .filter(Boolean)
@@ -125,6 +131,23 @@ export function preview(
           throw Error('已完成组需要有效重量和次数');
         row.kg = values.kg;
         row.reps = values.reps;
+      }
+      if (op === 'apply_down') {
+        const field = fields.field;
+        if (
+          w.kind !== 'workout' ||
+          (w.state !== 'active' && w.state !== 'ended')
+        )
+          throw Error('仅进行中或已结束的训练可向下应用');
+        if (
+          (field !== 'kg' && field !== 'reps') ||
+          (field === 'kg' && !weighted(item.exercise)) ||
+          row[field] == null
+        )
+          throw Error('来源组没有可应用的数值');
+        const targets = rows.slice(n + 1);
+        if (!targets.length) throw Error('下方没有其他组');
+        for (const target of targets) target[field] = row[field];
       }
       if (op === 'feel') row.feeling = String(fields.feeling);
       if (op === 'undo') {

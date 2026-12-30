@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated
@@ -33,8 +34,24 @@ def transport() -> httpx.Client:
 def repository(request: Request) -> TrainingRepository:
     settings: Settings = request.app.state.settings
     if request.method != "GET":
+        expected = settings.origin
+        if expected == "makers-preview":
+            host = request.headers.get("host", "")
+            pattern = r"fitnessbot-overseas-dp[a-z0-9]{10}\.edgeone\.dev"
+            require(settings.environment == "test", "预览配置不可用", 403)
+            if not re.fullmatch(pattern, host):
+                # Makers can replace Host at the function boundary. Require browser
+                # same-origin metadata in addition to the exact project URL shape.
+                require(
+                    request.headers.getlist("sec-fetch-site") == ["same-origin"],
+                    "缺少同源请求标记",
+                    403,
+                )
+                host = request.headers.get("origin", "").removeprefix("https://")
+                require(re.fullmatch(pattern, host), "预览来源未获允许", 403)
+            expected = "https://" + host
         require(
-            settings.origin and request.headers.get("origin") == settings.origin,
+            expected and request.headers.getlist("origin") == [expected],
             "来源未获允许",
             403,
         )

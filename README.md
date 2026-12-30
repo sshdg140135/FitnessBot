@@ -1,6 +1,6 @@
 # FitnessBot
 
-当前工程采用 React + TypeScript + Vite SPA、Python 3.10 + FastAPI，按 EdgeOne Makers 单项目/唯一 Python 入口组织。F-0004 已接入个人登录、训练日历、逐组记录、动作库、模板及回顾。未部署本次变更。首版 120 项内置动作已确认，完整验收见 [F-0004](docs/features/F-0004-training/verification.md)。
+当前工程采用 React + TypeScript + Vite SPA、Python 3.10 + FastAPI，按 EdgeOne Makers 单项目/唯一 Python 入口组织。F-0004 已接入个人登录、训练日历、逐组记录、动作库、模板及回顾。已部署到[原项目 Preview](docs/operations/deployment.md)，Production 未变。首版 120 项内置动作已确认，完整验收见 [F-0004](docs/features/F-0004-training/verification.md)。
 
 文档统一从 [docs/README.md](docs/README.md)进入；AI 协作见 [AGENTS.md](AGENTS.md)。自然语言新增、修改或恢复功能走 [feature-development](.agents/skills/feature-development/SKILL.md)。确认范围、非目标和验收后连续研发，单独的讨论或轻量修复按意图处理。完整开发与配置说明见 [开发指南](docs/development.md)，初始化证据见 [F-0001 verification](docs/features/F-0001-engineering-bootstrap/verification.md)，本轮真实云端/构建结果与限制见 [部署验证报告](docs/operations/deployment.md)。
 
@@ -88,6 +88,6 @@ Makers 项目根选整个仓库根，不选 frontend。edgeone.json 在安装阶
 
 F-0002 时的 44 项 Python/11 项前端测试、静态/格式检查及官方 Makers 构建通过。`scripts/build-makers.ps1` 执行构建、官方路由生成和注册/精确 rewrite 检查，构建时清除管理 Key；发布命令与实际结果唯一维护在[部署报告](docs/operations/deployment.md)。本地构建、平台 Success 和真实运行分别记录。
 
-F-0002 临时诊断源码默认关闭，Preview 测试开关已获批启用，错误/缺失验证值均被拒绝。FITNESS_VALIDATION_TOKEN 按用户授权派生，保存在 Windows User 及 Preview，同名变量供后台读取，值不写项目。部署日志/限制已记录，未做资源极限压力测试；2 项 jsdom→parse5 开发依赖安全告警仍为维护项，见报告。
+F-0002 临时诊断源码默认关闭，Preview 测试开关在 F-0002 曾启用，T-12 已关闭，错误/缺失验证值均被拒绝。FITNESS_VALIDATION_TOKEN 按用户授权派生，保存在 Windows User 及 Preview，同名变量供后台读取，值不写项目。部署日志/限制已记录，未做资源极限压力测试；2 项 jsdom→parse5 开发依赖安全告警仍为维护项，见报告。
 
 官方依据：[Makers Python](https://pages.edgeone.ai/document/python)、[官方 FastAPI 模板](https://github.com/TencentEdgeOne/python-fastapi-template)、[Vite react-ts 模板](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts)。

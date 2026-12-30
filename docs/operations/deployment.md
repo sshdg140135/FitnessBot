@@ -1,5 +1,39 @@
 # Makers 部署验证与操作记录
 
+## 已完成组修改与向下应用 Preview（2026-12-30）
+
+[部署详情 dptmavpazeqy](https://console.cloud.tencent.com/edgeone/pages/project/makers-xgebpvvubqjt/deployment/dptmavpazeqy) 为 Success，UsedInProd=false。Production 仍为 dppo46gs3lp2。进行中和已结束的训练均可原地修改已完成组，向下应用包含下方已完成组。
+
+发布前 `npm.cmd run verify` 通过（8 项工作流、72 项后端、32 项前端测试及构建），隔离目录通过 Makers 路由检查。发布后在 Edge 390×844 核对首页 200、本版 JS/CSS、health 200 和未登录训练接口 401。云端检查未写入训练数据。
+
+2026-12-30 用户确认本次优化完成。验收状态见 [F-0004 T-14](../features/F-0004-training/verification.md#t-14-向下应用包含已完成组)。
+
+## 组内改数与向下应用 Preview（2026-12-30）
+
+[部署详情 dpig7j513v9b](https://console.cloud.tencent.com/edgeone/pages/project/makers-xgebpvvubqjt/deployment/dpig7j513v9b) 为 Success，UsedInProd=false。Production 仍为 dppo46gs3lp2。此版包含训练中的组内自动保存及「重量向下应用」「次数向下应用」。
+
+发布前 `npm.cmd run verify` 通过（8 项工作流、71 项后端、30 项前端测试及构建），隔离目录通过 Makers 构建和路由检查。发布后用 Edge 390×844 确认首页 200、加载本次 JS 和 CSS、health 200、未登录训练接口 401。云端检查未修改训练数据。
+
+## 感受与时间弹层 Preview（2026-12-30）
+
+[部署详情 dp806qsay1f8](https://console.cloud.tencent.com/edgeone/pages/project/makers-xgebpvvubqjt/deployment/dp806qsay1f8) 为 Success，UsedInProd=false。Production 仍为 dppo46gs3lp2。此版包含起止时间并排、按开始日期归档、固定高度文本框和固定底栏。
+
+发布前 `npm.cmd run verify` 通过（8 项工作流、70 项后端、29 项前端测试及构建），隔离目录通过 Makers 构建和路由检查。发布后用 Edge 390×844 确认首页 200、加载本次 JS 和 CSS、health 200、未登录训练接口 401。
+
+## 动作卡片交互 Preview（2026-12-30）
+
+[部署详情 dpxb05yz65xm](https://console.cloud.tencent.com/edgeone/pages/project/makers-xgebpvvubqjt/deployment/dpxb05yz65xm) 为 Success，UsedInProd=false。Production 仍为 dppo46gs3lp2。此版包含训练与模板动作菜单、拖动排序入口及逐组感受标签。
+
+发布前 `npm.cmd run verify` 通过（8 项工作流、70 项后端、28 项前端测试及构建），隔离目录通过 Makers 构建及路由检查。发布后以 Edge 390×844 核对首页 200、加载本次构建的脚本、health 200、未登录训练接口 401。云端烟测未写入训练数据。
+
+## F-0004 训练模块 Preview（2026-12-30）
+
+[部署详情 dpdmdjojwkpw](https://console.cloud.tencent.com/edgeone/pages/project/makers-xgebpvvubqjt/deployment/dpdmdjojwkpw) 为 Success，UsedInProd=false。Production dppo46gs3lp2 保持不变。基线 19aba62 加工作区来源校验适配，沿用已绑定的隔离测试数据，无迁移。访问使用控制台签名预览，链接有时效。
+
+Preview 保持 FITNESS_ENV=test，设置 FITNESS_VALIDATION_ENABLED=false 和 FITNESS_ORIGIN=makers-preview。要求本项目 HTTPS Origin，公开 Host 匹配时校验精确域名，内部代理替换 Host 时还要求浏览器 Sec-Fetch-Site 为 same-origin。此模式不适用于 Production。实际发布和浏览器验证见 [T-12](../features/F-0004-training/verification.md)。
+
+## F-0002 历史发布
+
 状态：**completed：工程已修复并发布到原项目 Preview，核心云端验证通过。** 更新时间：2026-12-29。
 
 对应 [F-0002 spec](../features/F-0002-makers-cloud-validation/spec.md)、[plan](../features/F-0002-makers-cloud-validation/plan.md)、[tasks](../features/F-0002-makers-cloud-validation/tasks.md)、[verification](../features/F-0002-makers-cloud-validation/verification.md)。本次只验证工程，不上线完整产品。

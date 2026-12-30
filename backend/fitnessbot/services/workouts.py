@@ -206,6 +206,21 @@ def change_item(w: Workout, lib: Library, c: Command, now: datetime) -> None:
             r.kg, r.reps = c.values.kg, c.values.reps
             if r.done:
                 item.validate_row(r)
+        elif c.op == "apply_down":
+            require(
+                w.kind == "workout" and w.state in ("active", "ended"),
+                "仅进行中或已结束的训练可向下应用",
+            )
+            targets = rows[c.index + 1 :]
+            require(bool(targets), "下方没有其他组")
+            if c.field == "kg":
+                require(item.exercise.weighted and r.kg is not None, "来源组没有适用重量")
+                for row in targets:
+                    row.kg = r.kg
+            else:
+                require(c.field == "reps" and r.reps is not None, "来源组没有有效次数")
+                for row in targets:
+                    row.reps = r.reps
         elif c.op == "complete":
             complete(w, lib, item, [r], now)
         elif c.op == "undo" and r.done:

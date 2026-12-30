@@ -1,5 +1,5 @@
 import { ask } from './ask';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import {
   type Data,
   type Workout,
@@ -23,6 +23,102 @@ function duration(w: Workout) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 const unfinished = (i: Item) => !i.sets.length || i.stats.done < i.stats.total;
+
+function CardMenu({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className: 'actionMenu' | 'setMenu';
+  children: ReactNode;
+}) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+  function close() {
+    trigger.current?.focus();
+    if (menu.current) menu.current.open = false;
+  }
+  return (
+    <details
+      ref={menu}
+      className={className}
+      name="cardActions"
+      onBlur={(ev) => {
+        if (!ev.currentTarget.contains(ev.relatedTarget))
+          ev.currentTarget.open = false;
+      }}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Escape' && ev.currentTarget.open) close();
+      }}
+    >
+      <summary ref={trigger} aria-label={label}>
+        •••
+      </summary>
+      <div
+        onClickCapture={(ev) => {
+          if (!(
+            ev.target instanceof Element &&
+            ev.target.closest('[data-keep-open]')
+          ))
+            close();
+        }}
+      >
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function SetNumber({
+  index,
+  field,
+  value,
+  required,
+  saveValue,
+}: {
+  index: number;
+  field: 'kg' | 'reps';
+  value: number | null;
+  required: boolean;
+  saveValue: (value: number | null, saved: () => void) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const weight = field === 'kg';
+  return (
+    <label className="setNumber">
+      <input
+        aria-label={`第${index + 1}组${weight ? '重量' : '次数'}`}
+        type="number"
+        inputMode={weight ? 'decimal' : 'numeric'}
+        enterKeyHint="done"
+        min={weight ? 0 : 1}
+        max={weight ? 1e6 : 100000}
+        step={weight ? 'any' : 1}
+        required={required}
+        placeholder="—"
+        value={draft ?? value ?? ''}
+        onFocus={(ev) => ev.currentTarget.select()}
+        onChange={(ev) => setDraft(ev.currentTarget.value)}
+        onBlur={(ev) => {
+          const input = ev.currentTarget;
+          if (!input.validity.valid) return;
+          const next = input.value === '' ? null : input.valueAsNumber;
+          if (next === value) setDraft(null);
+          else saveValue(next, () => setDraft(null));
+        }}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            if (ev.currentTarget.reportValidity()) ev.currentTarget.blur();
+          }
+        }}
+      />
+      <small aria-hidden="true">{weight ? 'kg' : '次'}</small>
+    </label>
+  );
+}
+
 export function Detail({
   data,
   workout: w,
@@ -37,6 +133,8 @@ export function Detail({
   day: string;
 }) {
   const template = w.kind === 'template';
+  const canEditInline =
+    !template && (w.state === 'active' || w.state === 'ended');
   const canRecord = !template && w.state !== 'draft';
   const { done, total, volume } = summary(w.items);
   const [open, setOpen] = useState<string[]>(() => {
@@ -136,6 +234,13 @@ export function Detail({
     }
   }
   function complete(item: Item, n?: number) {
+    const invalid = document
+      .getElementById(n === undefined ? item.id : item.id + ':' + n)
+      ?.querySelector<HTMLInputElement>('.setNumber input:invalid');
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
     save({ op: 'complete', action: item.id, index: n }, () => {
       remember(item.id + ':' + (n ?? item.sets.findLastIndex((s) => !s.done)));
       setFeeling(
@@ -212,6 +317,14 @@ export function Detail({
               <button
                 className="handle"
                 aria-label="拖动排序"
+                aria-keyshortcuts="ArrowUp ArrowDown"
+                onKeyDown={(ev) => {
+                  if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+                  ev.preventDefault();
+                  const position = pos + (ev.key === 'ArrowUp' ? -1 : 1);
+                  if (position >= 0 && position < w.items.length)
+                    save({ op: 'move', action, position });
+                }}
                 onPointerDown={(ev) => {
                   if (moving.current || ev.button !== 0) return;
                   ev.currentTarget.setPointerCapture(ev.pointerId);
@@ -274,6 +387,17 @@ export function Detail({
                         : '手动添加第一组'}
                 </small>
               </button>
+              <CardMenu label={e.name + '动作设置'} className="actionMenu">
+                <button
+                  className="danger"
+                  onClick={async () => {
+                    if (!s.done || (await ask('删除动作及已完成的组？')))
+                      save({ op: 'remove', action, confirmed: !!s.done });
+                  }}
+                >
+                  移除动作
+                </button>
+              </CardMenu>
             </div>
             {expanded && (
               <>
@@ -292,20 +416,47 @@ export function Detail({
                 </div>
                 {item.sets.map((r, n) => {
                   const id = action + ':' + n;
+                  const canApplyDown =
+                    canEditInline && n + 1 < item.sets.length;
+                  function numberField(field: 'kg' | 'reps') {
+                    const label = field === 'kg' ? '重量 kg' : '次数';
+                    if (!canEditInline)
+                      return (
+                        <button onClick={() => numbers(item, n, label)}>
+                          {r[field] ?? '—'} {field === 'kg' ? 'kg' : '次'}
+                        </button>
+                      );
+                    return (
+                      <SetNumber
+                        index={n}
+                        field={field}
+                        value={r[field]}
+                        required={r.done}
+                        saveValue={(value, saved) => {
+                          remember(id);
+                          save(
+                            {
+                              op: 'values',
+                              action,
+                              index: n,
+                              values: {
+                                kg: r.kg,
+                                reps: r.reps,
+                                [field]: value,
+                              },
+                            },
+                            saved,
+                          );
+                        }}
+                      />
+                    );
+                  }
                   return (
                     <div key={n} id={id}>
                       <div className={'setrow ' + (r.done ? 'finished' : '')}>
                         <span>{n + 1}</span>
-                        {weighted(e) ? (
-                          <button onClick={() => numbers(item, n, '重量 kg')}>
-                            {r.kg ?? '—'} kg
-                          </button>
-                        ) : (
-                          <small>自重</small>
-                        )}
-                        <button onClick={() => numbers(item, n, '次数')}>
-                          {r.reps ?? '—'} 次
-                        </button>
+                        {weighted(e) ? numberField('kg') : <small>自重</small>}
+                        {numberField('reps')}
                         {canRecord && (
                           <button
                             aria-pressed={r.done}
@@ -320,81 +471,94 @@ export function Detail({
                             ✓
                           </button>
                         )}
-                        <details
+                        <CardMenu
                           className="setMenu"
-                          name="setActions"
-                          onBlur={(ev) => {
-                            if (!ev.currentTarget.contains(ev.relatedTarget))
-                              ev.currentTarget.open = false;
-                          }}
-                          onKeyDown={(ev) => {
-                            if (ev.key === 'Escape')
-                              ev.currentTarget.open = false;
-                          }}
+                          label={`第${n + 1}组操作`}
                         >
-                          <summary aria-label={`第${n + 1}组操作`}>•••</summary>
-                          <div
-                            onClick={(ev) => {
-                              ev.currentTarget.closest('details')!.open = false;
-                            }}
+                          <button
+                            onClick={() =>
+                              save({ op: 'duplicate', action, index: n }, () =>
+                                setFeeling(''),
+                              )
+                            }
                           >
-                            <button
-                              onClick={() =>
-                                save(
-                                  { op: 'duplicate', action, index: n },
-                                  () => setFeeling(''),
-                                )
-                              }
-                            >
-                              复制组
-                            </button>
-                            {r.done && (
-                              <button onClick={() => setFeeling(id)}>
-                                感受
-                              </button>
-                            )}
-                            <button
-                              className="danger"
-                              onClick={async () => {
-                                if (
-                                  !r.done ||
-                                  (await ask('删除这组已完成记录？'))
-                                )
-                                  save(
-                                    {
-                                      op: 'drop',
+                            复制组
+                          </button>
+                          {r.done && (
+                            <button onClick={() => setFeeling(id)}>感受</button>
+                          )}
+                          {canApplyDown &&
+                            (['kg', 'reps'] as const).map((field) => {
+                              if (
+                                r[field] === null ||
+                                (field === 'kg' && !weighted(e))
+                              )
+                                return null;
+                              return (
+                                <button
+                                  key={field}
+                                  data-keep-open
+                                  onClick={() =>
+                                    save({
+                                      op: 'apply_down',
                                       action,
                                       index: n,
-                                      confirmed: r.done,
-                                    },
-                                    () => setFeeling(''),
-                                  );
-                              }}
-                            >
-                              删除组
-                            </button>
-                          </div>
-                        </details>
+                                      field,
+                                    })
+                                  }
+                                >
+                                  {field === 'kg'
+                                    ? '重量向下应用'
+                                    : '次数向下应用'}
+                                </button>
+                              );
+                            })}
+                          <button
+                            className="danger"
+                            onClick={async () => {
+                              if (
+                                !r.done ||
+                                (await ask('删除这组已完成记录？'))
+                              )
+                                save(
+                                  {
+                                    op: 'drop',
+                                    action,
+                                    index: n,
+                                    confirmed: r.done,
+                                  },
+                                  () => setFeeling(''),
+                                );
+                            }}
+                          >
+                            删除组
+                          </button>
+                        </CardMenu>
                       </div>
                       {r.done &&
                         (feeling === id ? (
-                          <div className="chips">
-                            {['轻松', '适中', '吃力', '力竭', ''].map((v) => (
+                          <div
+                            className="feelingOptions"
+                            role="group"
+                            aria-label="本组感受"
+                          >
+                            {['轻松', '适中', '吃力', '力竭'].map((v) => (
                               <button
                                 key={v}
+                                aria-pressed={v === r.feeling}
                                 onClick={() =>
                                   save(
                                     {
                                       op: 'feel',
                                       action,
                                       index: n,
-                                      feeling: v,
+                                      feeling: v === r.feeling ? '' : v,
                                     },
                                     () => setFeeling(''),
                                   )
                                 }
                               >
-                                {v || '留空'}
+                                {v}
                               </button>
                             ))}
                           </div>
@@ -431,33 +595,6 @@ export function Detail({
                       整动作完成
                     </button>
                   )}
-                </div>
-                <div className="actions">
-                  <button
-                    disabled={!pos}
-                    onClick={() =>
-                      save({ op: 'move', action, position: pos - 1 })
-                    }
-                  >
-                    上移
-                  </button>
-                  <button
-                    disabled={pos === w.items.length - 1}
-                    onClick={() =>
-                      save({ op: 'move', action, position: pos + 1 })
-                    }
-                  >
-                    下移
-                  </button>
-                  <button
-                    className="danger"
-                    onClick={async () => {
-                      if (!s.done || (await ask('删除动作及已完成的组？')))
-                        save({ op: 'remove', action, confirmed: !!s.done });
-                    }}
-                  >
-                    移除动作
-                  </button>
                 </div>
               </>
             )}

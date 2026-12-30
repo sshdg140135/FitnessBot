@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi } from 'vitest';
 import { Training } from './Training';
 import { Picker } from './Picker';
 import { Detail } from './Detail';
+import { Settings } from './Panels';
 import type { Data, Exercise, Workout } from './model';
 
 const exercise: Exercise = {
@@ -157,6 +164,201 @@ describe('mobile training', () => {
     );
     expect(fetch.mock.calls[0]![0]).toContain('exercise=b001');
   });
+
+  it('archives a completed workout by the edited start date while preserving the displayed end time', () => {
+    const save = vi.fn<Parameters<typeof Settings>[0]['save']>(
+      (_fields, saved) => saved?.(w.id),
+    );
+    const navigate = vi.fn();
+    render(
+      <Settings
+        w={{
+          ...w,
+          state: 'ended',
+          started_by: 'backfill',
+          start: '2026-12-30T18:00:00+08:00',
+          end: '2026-12-30T19:00:00+08:00',
+        }}
+        save={save}
+        navigate={navigate}
+        close={vi.fn()}
+        day={w.day}
+        zone="+08:00"
+      />,
+    );
+    expect(screen.queryByLabelText('训练日期')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('备注')).toHaveAttribute('maxlength', '200');
+    expect(screen.getByLabelText('整次训练感受')).toHaveAttribute(
+      'maxlength',
+      '200',
+    );
+    const start = screen.getByLabelText('开始日期');
+    fireEvent.change(start, { target: { value: '' } });
+    expect(screen.getByLabelText('训练日期')).toHaveValue('2026-12-30');
+    fireEvent.change(start, { target: { value: '2026-12-29' } });
+    expect(screen.getByRole('button', { name: '保存修改' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('开始时间'), {
+      target: { value: '18:00' },
+    });
+    click('保存修改');
+    expect(save.mock.lastCall?.[0]).toMatchObject({
+      op: 'edit',
+      day: '2026-12-29',
+      start: '2026-12-29T18:00+08:00',
+      end: '2026-12-30T19:00+08:00',
+    });
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(w.id, '2026-12-29');
+  });
+
+  it.each(['workout', 'template'] as const)(
+    'removes only the selected action from a collapsed %s card',
+    (kind) => {
+      const save = vi.fn();
+      const workout: Workout = {
+        ...w,
+        kind,
+        state: 'active',
+        items: [...w.items, { ...w.items[0]!, id: 'second-item' }],
+      };
+      render(
+        <Detail
+          data={data}
+          workout={workout}
+          save={save}
+          navigate={vi.fn()}
+          day={data.today}
+        />,
+      );
+      const [, collapsed] = screen.getAllByRole('article');
+      const card = within(collapsed!);
+      expect(card.getByRole('button', { expanded: false })).toBeVisible();
+      expect(screen.queryByText('上移')).not.toBeInTheDocument();
+      expect(screen.queryByText('下移')).not.toBeInTheDocument();
+      const trigger = card.getByLabelText('杠铃卧推动作设置');
+      fireEvent.click(trigger);
+      fireEvent.click(card.getByText('移除动作'));
+      expect(trigger.closest('details')).not.toHaveAttribute('open');
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        op: 'remove',
+        action: 'second-item',
+        confirmed: false,
+      });
+    },
+  );
+
+  it('offers four feelings after completing a set and clears a repeated selection', () => {
+    const item = w.items[0]!;
+    const row = { kg: 25, reps: 8, done: false, feeling: '', at: null };
+    const workout: Workout = {
+      ...w,
+      state: 'active',
+      items: [{ ...item, sets: [row], stats: { ...item.stats, total: 1 } }],
+    };
+    const save = vi.fn<Parameters<typeof Detail>[0]['save']>((_fields, saved) =>
+      saved?.(workout.id),
+    );
+    const props = { data, save, navigate: vi.fn(), day: data.today };
+    const { rerender } = render(<Detail {...props} workout={workout} />);
+    click('完成组');
+    function showCompleted(feeling: string) {
+      rerender(
+        <Detail
+          {...props}
+          workout={{
+            ...workout,
+            items: [
+              {
+                ...workout.items[0]!,
+                sets: [{ ...row, done: true, feeling }],
+                stats: { done: 1, total: 1, reps: 8, volume: 200 },
+              },
+            ],
+          }}
+        />,
+      );
+    }
+    showCompleted('');
+    const group = within(screen.getByRole('group', { name: '本组感受' }));
+    expect(
+      group.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['轻松', '适中', '吃力', '力竭']);
+    click('适中');
+    expect(save.mock.lastCall?.[0]).toMatchObject({
+      op: 'feel',
+      action: item.id,
+      index: 0,
+      feeling: '适中',
+    });
+    showCompleted('适中');
+    click('☺ 适中');
+    expect(
+      screen.getByRole('button', { name: '适中', pressed: true }),
+    ).toBeVisible();
+    click('适中');
+    expect(save.mock.lastCall?.[0]).toMatchObject({
+      op: 'feel',
+      action: item.id,
+      index: 0,
+      feeling: '',
+    });
+  });
+
+  it.each(['active', 'ended'] as const)(
+    'saves a completed group on blur and offers separate downward commands for a %s workout',
+    (state) => {
+      const item = w.items[0]!;
+      const row = { kg: 25, reps: 8, done: true, feeling: '', at: null };
+      const workout: Workout = {
+        ...w,
+        id: 'inline-' + state,
+        state,
+        items: [
+          {
+            ...item,
+            sets: [row, row, row],
+            stats: { ...item.stats, total: 3, done: 3 },
+          },
+        ],
+      };
+      const save = vi.fn();
+      render(
+        <Detail
+          data={data}
+          workout={workout}
+          save={save}
+          navigate={vi.fn()}
+          day={data.today}
+        />,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: /杠铃卧推/, expanded: false }),
+      );
+      const weight = screen.getByLabelText('第1组重量');
+      fireEvent.change(weight, { target: { value: '27.5' } });
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.blur(weight);
+      expect(save.mock.calls[0]?.[0]).toEqual({
+        op: 'values',
+        action: item.id,
+        index: 0,
+        values: { kg: 27.5, reps: 8 },
+      });
+      const reps = screen.getByLabelText('第1组次数');
+      fireEvent.change(reps, { target: { value: '2.5' } });
+      fireEvent.blur(reps);
+      expect(save).toHaveBeenCalledTimes(1);
+
+      const trigger = screen.getByLabelText('第2组操作');
+      fireEvent.click(trigger);
+      const menu = within(trigger.closest('details')!);
+      fireEvent.click(menu.getByRole('button', { name: '重量向下应用' }));
+      fireEvent.click(menu.getByRole('button', { name: '次数向下应用' }));
+      expect(save.mock.calls.slice(1).map(([request]) => request)).toEqual([
+        { op: 'apply_down', action: item.id, index: 1, field: 'kg' },
+        { op: 'apply_down', action: item.id, index: 1, field: 'reps' },
+      ]);
+    },
+  );
 
   it('keeps distinct cards on one day and loads the selected future date', async () => {
     const fetch = vi

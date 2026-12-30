@@ -81,7 +81,7 @@
 .training .bar,
 .training .actions,
 .training .pick,
-.training .chips,
+.training .feelingOptions,
 .training .strip,
 .training .setrow {
   display: flex;
@@ -99,8 +99,23 @@
   min-width: 0;
   padding-inline: 5px;
 }
-.training .chips {
+.training .feelingOptions {
   flex-wrap: wrap;
+  gap: 4px;
+}
+.training .feelingOptions button {
+  min-height: 32px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f4f7f5;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.training .feelingOptions button[aria-pressed='true'] {
+  background: #e2efe7;
+  color: var(--green);
+  box-shadow: inset 0 0 0 1px #91b3a2;
 }
 .training .grow {
   flex: 1;
@@ -307,6 +322,79 @@
   z-index: 1;
   padding: 8px 0;
 }
+.training .sheetWithFooter {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+}
+.training .sheetWithFooter > .bar:first-child {
+  position: static;
+  flex: none;
+  padding: 0 0 8px;
+}
+.training .sheetBody {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 2px 4px;
+}
+.training .sheetBody label {
+  margin: 5px 0;
+}
+.training .sheetBody :is(input, textarea) {
+  margin: 4px 0 0;
+  padding: 7px 9px;
+}
+.training .sheetBody :is(.settingsIdentity, .settingsTimes) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.training .sheetBody .settingsIdentity {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.training .sheetBody :is(.settingsTimes, .settingsNotes) {
+  margin-top: 8px;
+}
+.training .settingsTimes fieldset {
+  min-width: 0;
+  margin: 5px 0;
+  padding: 0;
+  border: 0;
+}
+.training .settingsTimes legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.training .sheetBody .settingsTimes input {
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.training .settingsTimes input[readonly] {
+  background: #f4f7f5;
+}
+.training .settingsTimes input[aria-invalid='true'] {
+  border-color: #aa4335;
+}
+.training .sheetBody .settingsNotes textarea {
+  height: 60px;
+  resize: none;
+  overflow-y: auto;
+}
+.training .sheetFooter {
+  flex: none;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.training .sheetFooter .wide {
+  margin: 0;
+  min-height: 42px;
+}
+.training .sheetFooter .actions {
+  margin: 6px 0 0;
+}
 .training .filters {
   top: 42px;
   padding: 1px 0;
@@ -415,6 +503,40 @@
 .training .finished > button:not(.checked) {
   background: #edf7e6;
 }
+.training .setrow .setNumber {
+  position: relative;
+  margin: 0;
+}
+.training .setNumber input {
+  min-height: 42px;
+  margin: 0;
+  padding: 6px 24px 6px 5px;
+  border-color: transparent;
+  background: #e6efea;
+  color: var(--green);
+  font-weight: 600;
+  text-align: center;
+  appearance: textfield;
+}
+.training .setNumber input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.training .finished .setNumber input {
+  background: #edf7e6;
+}
+.training .setNumber input:focus {
+  border-color: var(--green);
+}
+.training .setNumber input:invalid {
+  border-color: #aa4335;
+}
+.training .setNumber small {
+  position: absolute;
+  top: 50%;
+  right: 7px;
+  translate: 0 -50%;
+  pointer-events: none;
+}
 .training .mood {
   font-size: 13px;
   color: var(--muted);
@@ -465,20 +587,25 @@
 .training .strip {
   scrollbar-width: none;
 }
-.training .setMenu {
+.training :is(.setMenu, .actionMenu) {
   position: relative;
   flex: none;
 }
-.setMenu summary {
+.training :is(.setMenu, .actionMenu) summary {
   list-style: none;
   cursor: pointer;
   padding: 10px 6px;
   color: #47675d;
 }
-.setMenu summary::-webkit-details-marker {
+.training :is(.setMenu, .actionMenu) summary::-webkit-details-marker {
   display: none;
 }
-.setMenu > div {
+.training .actionMenu summary {
+  min-width: 36px;
+  padding-inline: 0;
+  text-align: center;
+}
+.training :is(.setMenu, .actionMenu) > div {
   position: absolute;
   right: 0;
   z-index: 4;

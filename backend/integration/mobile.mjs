@@ -135,7 +135,12 @@ try {
   assert.equal(reads, 0);
   await p.locator('.setMenu summary').first().click();
   await click('复制组');
-  assert.equal(await button('22.5 kg').count(), 3);
+  assert.deepEqual(
+    await p
+      .getByRole('spinbutton', { name: /组重量/ })
+      .evaluateAll((inputs) => inputs.map((input) => input.value)),
+    ['22.5', '22.5', '22.5'],
+  );
   await p.locator('.setMenu summary').nth(1).click();
   await click('删除组');
   await p.locator('.setMenu summary').first().click();
@@ -152,9 +157,13 @@ try {
   await p.getByText('225 kg', { exact: true }).first().waitFor();
   await layout('detail');
   await click('适中');
-  await click('22.5 kg');
-  await p.locator('input[type=number]').first().fill('25');
-  await click('保存数值');
+  const firstWeight = p.getByRole('spinbutton', {
+    name: '第1组重量',
+    exact: true,
+  });
+  await firstWeight.fill('25');
+  await firstWeight.press('Enter');
+  await wait();
   await p.reload();
   await p.getByText('250 kg', { exact: true }).first().waitFor();
   await click('历史记录');

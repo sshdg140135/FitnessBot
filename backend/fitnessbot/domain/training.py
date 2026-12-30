@@ -206,6 +206,7 @@ class Command(Model):
         "drop",
         "duplicate",
         "values",
+        "apply_down",
         "complete",
         "undo",
         "feel",
@@ -230,4 +231,5 @@ class Command(Model):
     index: int | None = Field(default=None, ge=0)
     position: int = Field(default=0, ge=0)
     values: Values | None = None
+    field: Literal["kg", "reps"] | None = None
     plan: list[list[Values]] | None = None

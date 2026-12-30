@@ -105,6 +105,77 @@ def test_api_login_origin_conflicts_and_revocation(app):
         assert post().status_code == 401
 
 
+@pytest.mark.parametrize("ended", [False, True])
+def test_apply_down_corrects_completed_groups_and_preserves_metadata(app, ended):
+    app.state.settings = Settings(origin=ORIGIN)
+    store = Store()
+    app.dependency_overrides[repository] = lambda: store
+    with TestClient(app, base_url=ORIGIN, headers={"origin": ORIGIN}) as client:
+        assert (
+            client.post("/v1/login", json={"username": "user", "password": "synthetic"}).status_code
+            == 200
+        )
+
+        def post(op, **fields):
+            return client.post(
+                "/v1/training",
+                json={
+                    "op": op,
+                    "expected_version": store.version,
+                    "request_id": str(uuid4()),
+                    **fields,
+                },
+            )
+
+        target = post("create").json()["id"]
+        add = post("add", target=target, ids=["b004"]).json()
+        action = client.get("/v1/training", params={"target": target}).json()["workouts"][0][
+            "items"
+        ][0]["id"]
+        assert add["id"] == target
+        for kg, reps in [(55, 8), (40, 10), (45, 12), (50, 14)]:
+            assert (
+                post(
+                    "append", target=target, action=action, values={"kg": kg, "reps": reps}
+                ).status_code
+                == 200
+            )
+        for index in (0, 1):
+            assert post("complete", target=target, action=action, index=index).status_code == 200
+        felt = post("feel", target=target, action=action, index=1, feeling="吃力")
+        assert felt.status_code == 200
+        recorded = felt.json()["update"]["workout"]["items"][0]["sets"][1]
+        if ended:
+            assert post("finish", target=target, confirmed=True).status_code == 200
+
+        before = store.version
+        request = dict(target=target, action=action, index=0)
+        assert post("apply_down", **request).status_code == 422
+        assert store.version == before
+        weight = post("apply_down", field="kg", **request)
+        assert weight.status_code == 200
+        assert weight.json()["version"] == before + 1
+        changed = weight.json()["update"]["workout"]["items"][0]
+        rows = changed["sets"]
+        assert [(r["kg"], r["reps"], r["done"]) for r in rows] == [
+            (55, 8, True),
+            (55, 10, True),
+            (55, 12, False),
+            (55, 14, False),
+        ]
+        assert changed["stats"]["volume"] == 1980
+        reps = post("apply_down", field="reps", **request)
+        assert reps.status_code == 200
+        changed = reps.json()["update"]["workout"]["items"][0]
+        rows = changed["sets"]
+        assert [r["reps"] for r in rows] == [8, 8, 8, 8]
+        assert changed["stats"]["volume"] == 1760
+        for key in ("done", "at", "source", "feeling"):
+            assert rows[1][key] == recorded[key]
+        assert post("apply_down", **(request | {"index": 3}), field="kg").status_code == 422
+        assert store.version == before + 2
+
+
 def test_transport_read_retry_and_unknown_write():
     calls = []
 
@@ -144,3 +215,56 @@ def test_creation_checks_stale_workouts():
     with pytest.raises(Problem) as caught:
         svc.execute(Command(request_id=uuid4(), expected_version=previous, op="create"))
     assert caught.value.status == 409 and len(store.docs) == 2
+
+
+@pytest.mark.parametrize(
+    ("environment", "host", "origin", "status"),
+    [
+        (
+            "test",
+            "fitnessbot-overseas-dp1234567890.edgeone.dev",
+            "https://fitnessbot-overseas-dp1234567890.edgeone.dev",
+            422,
+        ),
+        (
+            "test",
+            "fitnessbot-overseas-dp1234567890.edgeone.dev",
+            "https://fitnessbot-overseas-dp1234567891.edgeone.dev",
+            403,
+        ),
+        ("test", "other.edgeone.dev", "https://other.edgeone.dev", 403),
+        (
+            "production",
+            "fitnessbot-overseas-dp1234567890.edgeone.dev",
+            "https://fitnessbot-overseas-dp1234567890.edgeone.dev",
+            403,
+        ),
+    ],
+)
+def test_preview_origin(app, environment, host, origin, status):
+    app.state.settings = Settings(
+        environment=environment,
+        origin="makers-preview",
+        pg_url="https://db.example",
+        pg_secret_key=SecretStr("synthetic"),
+    )
+    with TestClient(app, base_url="https://" + host) as client:
+        assert client.post("/v1/login", headers={"origin": origin}, json={}).status_code == status
+
+
+def test_preview_proxy_requires_browser_same_origin_and_project(app):
+    app.state.settings = Settings(
+        environment="test",
+        origin="makers-preview",
+        pg_url="https://db.example",
+        pg_secret_key=SecretStr("synthetic"),
+    )
+    with TestClient(app, base_url="https://internal") as client:
+        headers = {"origin": "https://fitnessbot-overseas-dp1234567890.edgeone.dev"}
+        for mode in ["same-site", "cross-site", "none"]:
+            headers["sec-fetch-site"] = mode
+            assert client.post("/v1/login", headers=headers, json={}).status_code == 403
+        headers["sec-fetch-site"] = "same-origin"
+        assert client.post("/v1/login", headers=headers, json={}).status_code == 422
+        headers["origin"] = "https://other.edgeone.dev"
+        assert client.post("/v1/login", headers=headers, json={}).status_code == 403

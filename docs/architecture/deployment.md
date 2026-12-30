@@ -1,6 +1,6 @@
 # 开发、验证与部署架构
 
-状态：**最小 TS/FastAPI 工程已完成本地检查与 F-0002 Preview 验证；F-0004 另获授权在原库新增隔离表、函数和合成账号，未部署训练代码，未更新 Production 或接入 Blob。** edgeone.json 保留原安装/构建/输出配置，仅补精确 /system rewrite；完整包与官方路由检查由脚本生成。组织/Blob/新加坡/免费套餐决定不变。命令见 [根 README](../../README.md)，证据见 [verification](../features/F-0002-makers-cloud-validation/verification.md)，关联 [ADR-0001](adr/0001-project-and-entry.md)、[ADR-0004](adr/0004-blob-adapter.md)、[ADR-0006](adr/0006-region-and-resource-baseline.md)。
+状态：**F-0002 完成 TS/FastAPI 工程的 Preview 验证。F-0004 已在原库的隔离表、函数及合成账号上通过验证，训练交互已发布到 [Makers Preview](../operations/deployment.md)。** edgeone.json 保留原安装/构建/输出配置，仅补精确 /system rewrite；完整包与官方路由检查由脚本生成。组织/Blob/新加坡/免费套餐决定不变。命令见 [根 README](../../README.md)，证据见 [F-0002 verification](../features/F-0002-makers-cloud-validation/verification.md)，关联 [ADR-0001](adr/0001-project-and-entry.md)、[ADR-0004](adr/0004-blob-adapter.md)、[ADR-0006](adr/0006-region-and-resource-baseline.md)。
 
 F-0002 completed：入口导入路径和页面 rewrite 修复已由新 Preview 验证，health/runtime/真实浏览器/Data API 正常；实际 Python 3.10.11、函数地域 ap-singapore，原 Production 保留。测试记录保留，限制与历史失败唯一维护在[运维报告](../operations/deployment.md)。
 

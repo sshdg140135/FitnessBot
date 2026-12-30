@@ -39,7 +39,7 @@ Blob适配接收Python鉴权后生成的受限签名操作，不独立维护另�
 
 ## F-0004 实施与证据
 
-密码使用逐账号随机盐、PBKDF2-HMAC-SHA256 600000 轮，登录令牌 32 随机字节，数据库仅保存其 SHA-256 摘要。f4_users 合并失败计数和锁定时间，连续 5 次失败锁定 5 分钟。f4_sessions 默认固定 7 天，退出撤销。修改请求严格匹配配置 Origin，Cookie HttpOnly、SameSite=Strict、Secure，仅本地开发回环 HTTP 可关闭 Secure。本地测试与原库合成账号实测见 [F-0004](../../features/F-0004-training/verification.md)。未验证本次代码在 Makers 上的 Cookie。
+密码使用逐账号随机盐、PBKDF2-HMAC-SHA256 600000 轮，登录令牌 32 随机字节，数据库仅保存其 SHA-256 摘要。f4_users 合并失败计数和锁定时间，连续 5 次失败锁定 5 分钟。f4_sessions 默认固定 7 天，退出撤销。修改请求严格匹配配置 Origin，Cookie HttpOnly、SameSite=Strict、Secure，仅本地开发回环 HTTP 可关闭 Secure。本地测试与原库合成账号实测见 [F-0004](../../features/F-0004-training/verification.md)。Makers Preview 已验证登录、带 Cookie 加载训练、退出和跨来源拒绝。test 的专用来源配置见[运维记录](../../operations/deployment.md)。
 
 ## 原验证清单
 
